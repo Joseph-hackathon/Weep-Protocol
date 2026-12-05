@@ -16,7 +16,8 @@ import { existsSync, readFileSync } from "node:fs";
  *
  *   AGENT_ENS=weep.eth WEB_URL=https://… WEEP_PAY=0x… npx hardhat run scripts/ens-agent.js --network sepolia
  *
- * Register the name first at https://sepolia.app.ens.domains with this account as its manager. PRIVATE_KEY in
+ * Register the name first at https://sepolia.app.ens.domains. Classic names: make this account the manager. ENSv2
+ * names: the owner grants this account text and data roles on the resolver (the script prints the call). PRIVATE_KEY in
  * contracts/.env must be that account; it is also listed as the agent's account (set it as FEE_RECIPIENT when
  * deploying so the name proves where Weep's fee goes). ENSIP-25/26/28/31 are Draft: this follows their text.
  */
@@ -55,6 +56,15 @@ const RESOLVER_ABI = [
   "function text(bytes32 node, string key) view returns (string)",
   "function data(bytes32 node, string key) view returns (bytes)",
 ];
+/** ENSv2 PermissionedResolver: setters take the DNS-encoded name, and writers hold roles on the resolver. */
+const V2_RESOLVER_ABI = [
+  "function setText(bytes name, string key, string value)",
+  "function setData(bytes name, string key, bytes value)",
+  "function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)",
+  "function multicall(bytes[] data) returns (bytes[])",
+  "function text(bytes32 node, string key) view returns (string)",
+  "function data(bytes32 node, string key) view returns (bytes)",
+];
 const UR_ABI = [
   "function findResolver(bytes name) view returns (address, bytes32, uint256)",
   "function resolve(bytes name, bytes data) view returns (bytes, address)",
@@ -87,7 +97,17 @@ async function main() {
   const [resolverAt] = await ur.findResolver(dnsEncode(name));
   if (resolverAt === ethers.ZeroAddress) throw new Error(`${name} has no resolver yet. Register it at https://sepolia.app.ens.domains first.`);
   console.log("Resolver:     ", resolverAt);
-  const resolver = new ethers.Contract(resolverAt, RESOLVER_ABI, signer);
+  // ENSv2 names use a PermissionedResolver; it answers hasRootRoles, a classic resolver doesn't
+  const v2 = new ethers.Contract(resolverAt, V2_RESOLVER_ABI, signer);
+  const ROLES = (1n << 4n) | (1n << 24n); // ROLE_SET_TEXT | ROLE_SET_DATA
+  const isV2 = await v2.hasRootRoles(ROLES, account).then(() => true, () => false);
+  const resolver = isV2 ? v2 : new ethers.Contract(resolverAt, RESOLVER_ABI, signer);
+  const target = isV2 ? dnsEncode(name) : node;
+  if (isV2 && !(await v2.hasRootRoles(ROLES, account))) {
+    const grant = new ethers.Interface(["function grantRootRoles(uint256 roleBitmap, address account)"]).encodeFunctionData("grantRootRoles", [ROLES, account]);
+    throw new Error(`${account} can't write records on ${name}'s resolver yet. From the name's owner, call grantRootRoles(${ROLES}, ${account}) on ${resolverAt} (calldata ${grant}), then run this again.`);
+  }
+  console.log("Resolver type:", isV2 ? "ENSv2 PermissionedResolver" : "classic");
 
   // 1 · ERC-8004 identity
   let agentId = (process.env.AGENT_ID || "").trim();
@@ -129,12 +149,12 @@ async function main() {
     `- Identity: ERC-8004 agent #${agentId}, IdentityRegistry ${IDENTITY_REGISTRY}`,
   ].join("\n");
   const records = [
-    ["setText", [node, "agent-context", context]],
-    ["setText", [node, "agent-endpoint[web]", web]],
-    ["setText", [node, registrationKey, "1"]],
-    ["setData", [node, `accounts[${CHAIN_ID}]`, coder.encode(["address"], [account])]],
-    ["setData", [node, `accounts[${CHAIN_ID}][${account.toLowerCase()}]`, coder.encode(["uint256", "bytes"], [expiresAt, signature])]],
-    ["setData", [node, "payment-preference", interop(CHAIN_ID, PAYOUT_TOKEN)]],
+    ["setText", [target, "agent-context", context]],
+    ["setText", [target, "agent-endpoint[web]", web]],
+    ["setText", [target, registrationKey, "1"]],
+    ["setData", [target, `accounts[${CHAIN_ID}]`, coder.encode(["address"], [account])]],
+    ["setData", [target, `accounts[${CHAIN_ID}][${account.toLowerCase()}]`, coder.encode(["uint256", "bytes"], [expiresAt, signature])]],
+    ["setData", [target, "payment-preference", interop(CHAIN_ID, PAYOUT_TOKEN)]],
   ];
   console.log("\nWriting", records.length, "records…");
   const tx = await resolver.multicall(records.map(([fn, args]) => resolver.interface.encodeFunctionData(fn, args)));
