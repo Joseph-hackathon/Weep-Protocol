@@ -12,6 +12,7 @@ import {
 } from "../chain";
 import { ensureGas } from "../gas";
 import { resolvePool } from "../pool-link";
+import { NATIVE_SYMBOL, NET } from "../network";
 
 /**
  * Customer space as one payment card, on live Monad testnet data.
@@ -177,12 +178,12 @@ export default function TipFlow() {
     setMessage(null);
     if (!address || !wallet.send || !poolAt) return;
     if (!fee || feeUnits === null) { setMessage("Still reading the pool's fee. Try again in a moment."); return; }
-    if (!wallet.onMonad) { setMessage("Your wallet is on another network. Switch to Monad at the top, then send."); return; }
+    if (!wallet.onMonad) { setMessage(`Your wallet is on another network. Switch to ${NET.name} at the top, then send.`); return; }
     try {
       let f = myFunds ?? (await refreshFunds(address));
       if (f.mon === BigInt(0)) {
         setPhase("gas");
-        if (!(await ensureGas(wallet))) { setPhase("idle"); window.open(FAUCET, "_blank", "noopener"); setMessage("This needs a little MON for the network fee. Get some free from the faucet, then send."); return; }
+        if (!(await ensureGas(wallet))) { setPhase("idle"); window.open(FAUCET, "_blank", "noopener"); setMessage(`This needs a little ${NATIVE_SYMBOL} for the network fee. Get some free from the faucet, then send.`); return; }
         f = await refreshFunds(address);
       }
       const units = tipUnits;
@@ -252,9 +253,9 @@ export default function TipFlow() {
     if (!poolAt) return;
     setPayout({ state: "busy" });
     try {
-      if (!(await ensureGas(wallet))) { window.open(FAUCET, "_blank", "noopener"); throw new Error("Paying out needs a little MON for the network fee. Get some free from the faucet, then try again."); }
+      if (!(await ensureGas(wallet))) { window.open(FAUCET, "_blank", "noopener"); throw new Error(`Paying out needs a little ${NATIVE_SYMBOL} for the network fee. Get some free from the faucet, then try again.`); }
       const hash = await wallet.send({ to: poolAt as `0x${string}`, data: payoutData });
-      if (!(await waitForReceipt(hash))) throw new Error("Monad turned the payout down. Nothing moved.");
+      if (!(await waitForReceipt(hash))) throw new Error(`${NET.name} turned the payout down. Nothing moved.`);
       setPayout({ state: "done", hash });
       ausdBalance(poolAt).then((b) => setPool(toDollars(b))).catch(() => {});
     } catch (e) {
@@ -303,7 +304,7 @@ export default function TipFlow() {
     preparing ? "Preparing your tip" :
     !valid ? "Enter an amount" :
     !address ? `Sign in to send ${amount}` :
-    lowMon ? "Get MON for the network fee" :
+    lowMon ? `Get ${NATIVE_SYMBOL} for the network fee` :
     lowAusd ? `Add ${usd(TEST_DOLLARS)} test dollars & send` :
     person ? `Send ${amount} to ${person.name}` :
     `Send tip · ${amount}`;
@@ -364,7 +365,7 @@ export default function TipFlow() {
               {details && !person && (
                 <motion.div id="pay-details" className="pay-details" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: reduce ? 0 : 0.24, ease: EASE }}>
                   <div className="pay-details-inner">
-                    <p>The venue writes this rule in plain words. It&apos;s saved on Monad and applies to every tip until they change it.</p>
+                    <p>The venue writes this rule in plain words. It&apos;s saved on {NET.name} and applies to every tip until they change it.</p>
                     {team.length > 0 && (payout.state === "done" || (pool !== null && pool > 0)) && (
                       <div className="pay-payout">
                         {payout.state !== "done" && <>

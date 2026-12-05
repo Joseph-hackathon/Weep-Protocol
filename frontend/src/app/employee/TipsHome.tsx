@@ -8,6 +8,7 @@ import { requestConnect, useWallet } from "../wallet-bridge";
 import { EXPLORER } from "../chain";
 import QrLink from "../QrLink";
 import { NAME_KEY, fromLabel, useReceived } from "../received";
+import { NET } from "../network";
 
 /**
  * Employee space: sign in with the email the manager added (the wallet was created for
@@ -110,7 +111,7 @@ export default function TipsHome() {
               </label>
             </QrLink>
 
-            <a className="e-all" href={`${EXPLORER}/address/${address}`} target="_blank" rel="noreferrer">See every tip on Monad <ArrowUpRight size={14} aria-hidden /></a>
+            <a className="e-all" href={`${EXPLORER}/address/${address}`} target="_blank" rel="noreferrer">See every tip on {NET.name} <ArrowUpRight size={14} aria-hidden /></a>
           </motion.div>
         )}
       </AnimatePresence>

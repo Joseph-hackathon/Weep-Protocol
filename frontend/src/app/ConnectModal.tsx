@@ -7,6 +7,7 @@ import { ArrowLeft, Fingerprint, Loader2, Mail, Search, X } from "lucide-react";
 import { useLoginWithEmail, useLoginWithPasskey, useSignupWithPasskey } from "@privy-io/react-auth";
 import { NETWORK_CHAIN, connectDirect, useDirectWallets, type WalletInfo } from "./wallet-store";
 import { readLastMethod, saveLastMethod, type LastMethod } from "./last-method";
+import { NET } from "./network";
 
 type View = "start" | "code" | "wallet" | "passkey";
 
@@ -352,7 +353,7 @@ export default function ConnectModal({ open, onClose, onAllWallets }: Props) {
                 <div className="cm-wallet-wait">
                   {/* eslint-disable-next-line @next/next/no-img-element -- data: URI from the wallet */}
                   <img src={pickedWallet.icon} alt="" width={40} height={40} className="cm-wallet-hero" />
-                  <p className="cm-sub">Approve the connection in {pickedWallet.name}. If it asks, allow the switch to Monad Testnet.</p>
+                  <p className="cm-sub">Approve the connection in {pickedWallet.name}. If it asks, allow the switch to {NET.label}.</p>
                 </div>
                 {busy && <p className="cm-status" role="status"><Loader2 size={16} className="cm-spin" aria-hidden /> Waiting for approval</p>}
                 {error && (

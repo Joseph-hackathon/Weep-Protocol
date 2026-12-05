@@ -25,7 +25,7 @@ const schema: ResponseSchema = {
         type: SchemaType.OBJECT,
         properties: {
           name: { type: SchemaType.STRING, description: "The person's name as written (or e.g. 'Winner 7' if only numbered)" },
-          contact: { type: SchemaType.STRING, description: "Their email or 0x wallet address exactly as written; empty string if none" },
+          contact: { type: SchemaType.STRING, description: "Their email, 0x wallet address or ENS name (like alice.eth) exactly as written; empty string if none" },
           mode: { type: SchemaType.STRING, format: "enum", enum: ["fixed", "percent", "equal"], description: "fixed = an exact dollar amount; percent = a share of the total; equal = an equal part of what's left" },
           value: { type: SchemaType.NUMBER, description: "Dollars for fixed, percent for percent, 0 for equal" },
         },
@@ -38,12 +38,12 @@ const schema: ResponseSchema = {
 };
 
 const instructions = `You turn someone's description of a payment into rows, for Weep. You never calculate amounts.
-- One row per person, in the order written. Use their name as written. Copy emails and 0x wallet addresses exactly; if none is given, leave contact empty.
+- One row per person, in the order written. Use their name as written. Copy emails, 0x wallet addresses and ENS names (anything ending in .eth) exactly; if none is given, leave contact empty.
 - mode "fixed" when an exact dollar amount is stated for that person; "percent" when a share like "half" (50) or "30%" is stated; "equal" when they share what's left equally, or when no rule is given.
 - "The first five get $200" means those five rows are fixed at 200. "Divide the rest equally among the others" means those rows are equal.
-- If people are only counted ("20 winners") and not named, create that many rows named "Winner 1", "Winner 2"… with empty contacts, and ask for their emails or wallets.
+- If people are only counted ("20 winners") and not named, create that many rows named "Winner 1", "Winner 2"… with empty contacts, and ask for their emails, wallets or ENS names.
 - Ask a question instead of guessing when the total, a person, or the rule is unclear, or when the amounts can't add up.
-- Never invent people, emails, wallets or amounts.`;
+- Never invent people, emails, wallets, names or amounts.`;
 
 export async function POST(req: Request) {
   const key = process.env.GEMINI_API_KEY;

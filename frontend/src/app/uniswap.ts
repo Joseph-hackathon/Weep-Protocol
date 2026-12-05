@@ -43,7 +43,7 @@ export type FundQuote = {
   receivedAt: number;
 };
 
-/** Quotes are refreshed after 30 seconds, as the Trading API recommends. */
+/** A quote older than 30 seconds is fetched again before anything is signed. */
 export const QUOTE_TTL_MS = 30_000;
 
 async function call<T>(step: string, body: Record<string, unknown>): Promise<T> {

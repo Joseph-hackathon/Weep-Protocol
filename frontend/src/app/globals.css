@@ -497,6 +497,7 @@
 }
 .powered-by:hover { color: var(--text-secondary); background: rgba(243, 240, 255, .04); }
 .powered-by-text { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .01em; }   /* caption role */
+.powered-by-word { font-size: 14px; line-height: 16px; font-weight: 600; letter-spacing: -.01em; color: #fff; }
 .powered-by-logo { display: block; height: 16px; width: auto; }
 /* Landing only: the documents in small print either side of the credit, on the page margins */
 .site-footer.has-legal { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: var(--space-2); align-items: center; padding-inline: max(var(--page-margin), env(safe-area-inset-left, 0px)); }
@@ -1316,6 +1317,8 @@ a.e-feed-amount:hover { text-decoration: underline; text-underline-offset: 3px; 
 /* Resolve: an ENS name under each recipient, the settlement agent above the list */
 .i-ens { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: 12px; line-height: 16px; color: #a1a1aa; }
 .i-ens svg { flex: none; }
+.i-ens-note { color: #a1a1aa; }
+.i-ens.is-warn .i-ens-note { color: inherit; }
 .i-ens a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(255,255,255,.25); }
 .i-ens.is-ok { color: var(--pay-lime); }
 .i-ens.is-warn, .i-ens.is-bad { color: #fcd34d; }
@@ -1339,6 +1342,11 @@ a.e-feed-amount:hover { text-decoration: underline; text-underline-offset: 3px; 
 .i-fund-quote dd { margin: 0; color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
 .i-fund-quote small { display: block; color: #a1a1aa; font-size: 12px; }
 .i-fund-route { max-width: 60%; overflow-wrap: anywhere; font-size: 12px; color: #d4d4d8 !important; }
+.i-fund-ttl { margin: 0; font-size: 12px; line-height: 16px; color: #a1a1aa; font-variant-numeric: tabular-nums; }
+.i-fund-ttl.is-expired { color: #fbbf24; }
+.i-fund-landed { display: flex; gap: 8px; align-items: flex-start; margin: var(--space-2) 0 0; font-size: 14px; line-height: 20px; color: #d9f99d; }
+.i-fund-landed svg { flex: none; margin-top: 3px; }
+.i-fund-landed a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .i-fund-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .i-fund-actions .btn-connect { min-height: 44px; }
 .i-proof-ens { display: block; font-size: 12px; color: var(--pay-lime); font-weight: 500; }
@@ -1624,6 +1632,7 @@ body:has(.doc) .site-footer { position: relative; }
 .ag-line svg { flex: none; margin-top: 3px; }
 .ag-sub { font-size: 13px; color: #a1a1aa; }
 .ag-key { font: 11px/1.5 var(--font-geist-mono), ui-monospace, monospace; color: #71717a; overflow-wrap: anywhere; }
+.ag-block > .m-quiet { text-align: left; margin: 0; }
 .ag-pref { margin: 0; padding-left: 20px; font-size: 14px; line-height: 22px; color: #e4e4e7; }
 .ag-ok { color: #a2e980; }
 .ag-warn { color: #fcd34d; }

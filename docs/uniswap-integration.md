@@ -22,6 +22,12 @@ Quotes older than 30 seconds are refreshed before signing. A quote applies only 
 - **Fixed output.** The route rejects any quote whose chain or output token isn't this deployment's payout token.
 - **Allowlisted input.** The payer funds from native ETH or an ERC-20 in `NEXT_PUBLIC_FUND_TOKENS`, nothing else.
 - **People sign.** The approval, the permit, the swap and the payout are each confirmed in the payer's wallet.
+- **Matches the contract.** Before any money moves, Weep reads WeepPay's `token()` and stops if it isn't this deployment's payout token.
+- **Enough to finish.** Before the swap, the payer's balance must cover the quote's maximum input; for ETH, plus a reserve for the swap and payout gas. Otherwise Swap stays off and the screen shows what's missing.
+- **Fresh quotes.** The panel counts down each quote's 30 seconds; an expired quote is fetched again before anything is signed.
+- **No silent failure.** A confirmed swap stays on screen, linked to Etherscan, until the payout lands. Retrying the payout doesn't swap again.
+
+The full path, with every check and what happens when something stops: [payment-flow.md](payment-flow.md).
 
 ## Configuration
 

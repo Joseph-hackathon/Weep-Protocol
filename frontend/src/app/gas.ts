@@ -11,7 +11,7 @@ import type { WalletState } from "./wallet-bridge";
  * the page points to Monad's faucet.
  */
 // 0.05 MON on Monad (the same line the server uses); 0.003 ETH on Sepolia, enough for a swap and a payout
-const ENOUGH = NET.id === "sepolia" ? BigInt(3) * BigInt(10) ** BigInt(15) : BigInt(5) * BigInt(10) ** BigInt(16);
+export const ENOUGH = NET.id === "sepolia" ? BigInt(3) * BigInt(10) ** BigInt(15) : BigInt(5) * BigInt(10) ** BigInt(16);
 
 export async function ensureGas(wallet: WalletState): Promise<boolean> {
   if (!wallet.address) return false;

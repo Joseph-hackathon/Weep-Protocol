@@ -14,6 +14,8 @@ export type Network = {
   id: NetworkId;
   chain: Chain;
   name: string;
+  /** How the network is named in full: "Monad testnet", "Ethereum Sepolia". */
+  label: string;
   rpc: string;
   explorer: string;
   faucet: string;
@@ -39,6 +41,7 @@ const NETWORKS: Record<NetworkId, Network> = {
     id: "monad-testnet",
     chain: withRpc(monadTestnet, MONAD_RPC),
     name: "Monad",
+    label: "Monad testnet",
     rpc: MONAD_RPC,
     explorer: "https://testnet.monadexplorer.com",
     faucet: "https://faucet.monad.xyz",
@@ -51,6 +54,7 @@ const NETWORKS: Record<NetworkId, Network> = {
     id: "sepolia",
     chain: withRpc(sepolia, SEPOLIA_RPC),
     name: "Ethereum Sepolia",
+    label: "Ethereum Sepolia",
     rpc: SEPOLIA_RPC,
     explorer: "https://sepolia.etherscan.io",
     faucet: "https://cloud.google.com/application/web3/faucet/ethereum/sepolia",
@@ -68,3 +72,5 @@ const NETWORKS: Record<NetworkId, Network> = {
 
 export const NET = NETWORKS[ID];
 export const CHAIN = NET.chain;
+/** The asset that pays network fees: MON or ETH. */
+export const NATIVE_SYMBOL = NET.chain.nativeCurrency.symbol;

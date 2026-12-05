@@ -142,7 +142,7 @@ export default function AccountMenu(p: Props) {
                   : hidden ? <span className="balance-masked" aria-label="Balance hidden">••••••</span> : p.dollars}
               </span>
               <span className="panel-fee-line">
-                {p.balance === null ? "Reading MON…" : hidden ? "MON for network fees · ••••" : `${p.balance} ${p.balanceSymbol} for network fees`}
+                {p.balance === null ? `Reading ${p.balanceSymbol}…` : hidden ? `${p.balanceSymbol} for network fees · ••••` : `${p.balance} ${p.balanceSymbol} for network fees`}
               </span>
             </div>
 

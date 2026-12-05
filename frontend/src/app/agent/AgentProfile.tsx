@@ -73,7 +73,7 @@ export default function AgentProfileView() {
           <button type="submit" aria-label="Look it up"><Search size={16} aria-hidden /></button>
         </form>
 
-        {!name && <p className="m-quiet">This deployment has no agent name set (NEXT_PUBLIC_WEEP_AGENT_ENS). Look up any name above.</p>}
+        {!name && <p className="m-quiet">Look up any ENS name above to see its agent identity.</p>}
         {loading && <p className="m-quiet">Reading {name}…</p>}
         {error && <p className="m-error" role="alert">{error}</p>}
 

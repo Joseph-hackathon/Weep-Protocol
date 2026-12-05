@@ -1,4 +1,5 @@
 import hre from "hardhat";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 /**
  * Deploys Weep on Ethereum Sepolia, settling in USDC (Circle's Sepolia USDC, 6 decimals) unless PAYOUT_TOKEN says
@@ -31,6 +32,21 @@ async function main() {
   const pools = await (await hre.ethers.getContractFactory("WeepPools")).deploy(PAYOUT_TOKEN, TIP_FEE_BPS, feeRecipient);
   await pools.waitForDeployment();
   const [payAt, poolsAt] = [await pay.getAddress(), await pools.getAddress()];
+
+  // A record reviewers (and scripts/ens-agent.js) can read: what was deployed, where, and with which token
+  const record = {
+    network: "sepolia",
+    chainId: 11155111,
+    deployedAt: new Date().toISOString(),
+    deployer: deployer.address,
+    payoutToken: { address: PAYOUT_TOKEN, symbol, decimals: Number(decimals) },
+    feeRecipient,
+    WeepPay: { address: payAt, feeBps: PAY_FEE_BPS, tx: pay.deploymentTransaction()?.hash ?? null },
+    WeepPools: { address: poolsAt, feeBps: TIP_FEE_BPS, tx: pools.deploymentTransaction()?.hash ?? null },
+  };
+  mkdirSync("deployments", { recursive: true });
+  writeFileSync("deployments/sepolia.json", JSON.stringify(record, null, 2) + "\n");
+  console.log("\nSaved deployments/sepolia.json");
 
   console.log("\nSet these on the Sepolia deployment (Vercel), then redeploy:\n");
   console.log("NEXT_PUBLIC_NETWORK=sepolia");

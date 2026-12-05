@@ -8,6 +8,7 @@ import { requestConnect, useWallet } from "../wallet-bridge";
 import { EXPLORER } from "../chain";
 import { NAME_KEY, fromLabel, useReceived } from "../received";
 import QrLink from "../QrLink";
+import { NET } from "../network";
 
 /**
  * My money (the individual's twin of the Employee Dashboard): sign in with email, see your balance, and every
@@ -113,7 +114,7 @@ export default function MoneyHome() {
               </label>
             </QrLink>
 
-            <a className="e-all" href={`${EXPLORER}/address/${address}`} target="_blank" rel="noreferrer">Everything, on Monad <ArrowUpRight size={14} aria-hidden /></a>
+            <a className="e-all" href={`${EXPLORER}/address/${address}`} target="_blank" rel="noreferrer">Everything, on {NET.name} <ArrowUpRight size={14} aria-hidden /></a>
           </motion.div>
         )}
       </AnimatePresence>

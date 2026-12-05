@@ -144,7 +144,7 @@ flowchart LR
 
 Swap and payout are **two transactions**, never presented as one. If the swap lands and the payout doesn't, the USDC stays in the payer's wallet and the payout can be retried. The Uniswap API key stays on the server. The funding asset must be on Weep's own list (`NEXT_PUBLIC_FUND_TOKENS`); no token is trusted because a record or a quote names it.
 
-ENSIP-25, 26, 28 and 31 are **Draft** proposals; Weep follows their published text as of December 2026. Details: [docs/ens-integration.md](docs/ens-integration.md), [docs/uniswap-integration.md](docs/uniswap-integration.md), [FEEDBACK.md](FEEDBACK.md).
+ENSIP-25, 26, 28 and 31 are **Draft** proposals; Weep follows their published text as of December 2026. Details: [docs/payment-flow.md](docs/payment-flow.md), [docs/ens-integration.md](docs/ens-integration.md), [docs/uniswap-integration.md](docs/uniswap-integration.md), [FEEDBACK.md](FEEDBACK.md).
 
 **External contracts on Sepolia (11155111)**
 
@@ -279,6 +279,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 | [Terms of use](https://weep-protocol.vercel.app/terms) · [Privacy notice](https://weep-protocol.vercel.app/privacy) | Anyone using the service |
 | [docs/architecture.md](docs/architecture.md) | Builders and reviewers: system, flows, trust boundaries, decisions |
 | [docs/api.md](docs/api.md) | Developers: the server routes, with examples |
+| [docs/payment-flow.md](docs/payment-flow.md) | Everyone: one Sepolia payout end to end, every check and what happens when something stops |
 | [docs/ens-integration.md](docs/ens-integration.md) | Developers: ENS names, records and checks on the Sepolia build |
 | [docs/uniswap-integration.md](docs/uniswap-integration.md) | Developers: funding a payout through the Uniswap Trading API |
 | [FEEDBACK.md](FEEDBACK.md) | Uniswap Foundation: building on the Trading API |

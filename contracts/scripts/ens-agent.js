@@ -1,4 +1,5 @@
 import hre from "hardhat";
+import { existsSync, readFileSync } from "node:fs";
 
 /**
  * Publishes the Weep settlement agent's identity on ENSv2 (Sepolia), so any merchant, wallet or agent can find it,
@@ -68,7 +69,9 @@ async function main() {
   if (hre.network.config.chainId !== CHAIN_ID) throw new Error("Run with --network sepolia");
   const name = (process.env.AGENT_ENS || "").trim().toLowerCase();
   const web = (process.env.WEB_URL || "").trim().replace(/\/$/, "");
-  const weepPay = (process.env.WEEP_PAY || "").trim();
+  // WEEP_PAY, or the address deploy-sepolia.js saved
+  const saved = existsSync("deployments/sepolia.json") ? JSON.parse(readFileSync("deployments/sepolia.json", "utf8")) : null;
+  const weepPay = (process.env.WEEP_PAY || saved?.WeepPay?.address || "").trim();
   if (!name.endsWith(".eth")) throw new Error("Set AGENT_ENS to the agent's ENS name, e.g. weep.eth");
   if (!/^https:\/\//.test(web)) throw new Error("Set WEB_URL to the live Sepolia deployment, e.g. https://weep-sepolia.vercel.app");
   if (!ethers.isAddress(weepPay)) throw new Error("Set WEEP_PAY to the WeepPay address from deploy-sepolia.js");

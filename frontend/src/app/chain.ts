@@ -22,7 +22,7 @@ const SEL = {
   currentPolicy: "0xc7d29856", balanceOf: "0x70a08231", transfer: "0xa9059cbb", mint: "0x40c10f19",
   getTeam: "0x8bce6edd", approve: "0x095ea7b3", allowance: "0xdd62ed3e",
   tipIndividual: "0x9c09a53e", tipTeam: "0x5e3fbb95", payoutTeam: "0x6c0641ca",
-  poolOf: "0x988b1fa7", isPool: "0x5b16ebb7", predict: "0x901b96e7", feeBps: "0x24a9d853", feeRecipient: "0x46904840",
+  poolOf: "0x988b1fa7", isPool: "0x5b16ebb7", predict: "0x901b96e7", feeBps: "0x24a9d853", feeRecipient: "0x46904840", token: "0xfc0c546a",
 };
 const word = (hex: string) => hex.replace(/^0x/, "").padStart(64, "0");
 
@@ -42,6 +42,14 @@ export async function readPolicy(pool: string) {
 }
 export async function ausdBalance(owner: string) {
   return BigInt(await call(AUSD, SEL.balanceOf + word(owner)));
+}
+/** Any ERC-20 balance (a funding asset on the payer's side). */
+export async function tokenBalance(token: string, owner: string) {
+  return BigInt(await call(token, SEL.balanceOf + word(owner)));
+}
+/** The one token a WeepPay or WeepPools contract settles in, fixed at deployment. */
+export async function settlementToken(contract: string) {
+  return ("0x" + (await call(contract, SEL.token)).slice(-40)).toLowerCase();
 }
 export async function monBalance(owner: string) {
   return BigInt(await rpc<string>("eth_getBalance", [owner, "latest"]));

@@ -6,11 +6,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUp, ArrowUpRight, BadgeCheck, Check, ChevronLeft, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { requestConnect, useWallet } from "../wallet-bridge";
-import { AUSD, CENT, DECIMALS, EXPLORER, FAUCET, approveData, ausdAllowance, ausdBalance, feeDollars, feeOn, feeRate, mintData, readFee, transfersIn, waitForReceipt, type Fee, type Moved } from "../chain";
+import { AUSD, CENT, DECIMALS, EXPLORER, FAUCET, approveData, ausdAllowance, ausdBalance, feeDollars, feeOn, feeRate, mintData, monBalance, readFee, settlementToken, tokenBalance, transfersIn, waitForReceipt, type Fee, type Moved } from "../chain";
 import { NET } from "../network";
 import { AGENT_NAME, describeAsset, isEnsName, provenAccount, readAgent, resolveRecipient, type AgentProfile, type Recipient } from "../ens";
-import { FUND_TOKENS, NATIVE, QUOTE_TTL_MS, buildSwap, checkApproval, getQuote, type FundQuote } from "../uniswap";
-import { ensureGas } from "../gas";
+import { FUND_TOKENS, NATIVE, QUOTE_TTL_MS, buildSwap, checkApproval, getQuote, type FundQuote, type FundToken } from "../uniswap";
+import { ENOUGH, ensureGas } from "../gas";
 import { MAX_RECIPIENTS, PAY, payData } from "../pay";
 import { plan, sharesOf, type Mode, type Row } from "../allocate";
 import { sendMessage } from "../send-message";
@@ -93,6 +93,9 @@ export default function SendFlow() {
   // Weep's fee on payments, read from WeepPay: shown before signing, paid on top, so everyone gets 100%
   const [fee, setFee] = useState<Fee | null>(null);
   useEffect(() => { readFee(PAY).then(setFee).catch(() => {}); }, []);
+  // The token this WeepPay settles in, fixed at deployment: every payout and every swap must end in exactly it
+  const [payToken, setPayToken] = useState<string | null>(null);
+  useEffect(() => { settlementToken(PAY).then(setPayToken).catch(() => {}); }, []);
   const [editing, setEditing] = useState<number | null>(null); // the contact being typed in shows in full
   // Resolve: each ENS name being paid, read live (its wallet and its ENSIP-31 payment preference)
   const [names, setNames] = useState<Record<string, Recipient | "loading" | "failed">>({});
@@ -102,7 +105,9 @@ export default function SendFlow() {
   useEffect(() => { if (NET.ens && AGENT_NAME) readAgent(AGENT_NAME).then(setAgent).catch(() => {}); }, []);
   // Fund: a payer short of the payout token swaps for exactly the shortfall through Uniswap
   const [fundFrom, setFundFrom] = useState(FUND_TOKENS[0]);
-  const [fundState, setFund] = useState<{ key: string; need: bigint; short: bigint; quote: FundQuote | null; error: string | null } | null>(null);
+  const [fundState, setFund] = useState<{ key: string; need: bigint; short: bigint; quote: FundQuote | null; error: string | null; lack?: string | null } | null>(null);
+  // A quote is good for QUOTE_TTL_MS: a clock for the countdown while one is on screen
+  const [now, setNow] = useState(() => Date.now());
   const [swapHash, setSwapHash] = useState<string | null>(null);
   const totalRef = useRef<HTMLInputElement>(null);
 
@@ -110,8 +115,8 @@ export default function SendFlow() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const to = q.get("to")?.trim() ?? "";
-    if (!isEmail(to) && !isWallet(to)) return;
-    const name = (q.get("name") ?? "").trim().slice(0, 40) || (isEmail(to) ? to.split("@")[0] : short(to));
+    if (!isEmail(to) && !isWallet(to) && !isName(to)) return;
+    const name = (q.get("name") ?? "").trim().slice(0, 40) || (isEmail(to) ? to.split("@")[0] : isName(to) ? to.split(".")[0] : short(to));
     const t = setTimeout(() => {
       setPeople([person({ name, contact: to })]);
       setStage("check");
@@ -227,6 +232,7 @@ export default function SendFlow() {
       const feeUnits = feeOn(BigInt(p.totalCents) * CENT, fee);
       const need = BigInt(p.totalCents) * CENT + feeUnits; // everyone's amounts, plus Weep's fee on top
 
+      if (payToken && payToken !== AUSD.toLowerCase()) throw new Error(`This deployment's WeepPay settles in a different token from ${NET.token.symbol}. Nothing was sent.`);
       const balance = await ausdBalance(address);
       if (balance < need) {
         if (NET.token.mintable) {
@@ -276,6 +282,25 @@ export default function SendFlow() {
     return () => window.removeEventListener("weep:connect-closed", onClosed);
   }, [phase]);
 
+  useEffect(() => {
+    if (!fund?.quote) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [fund?.quote]);
+
+  /** Can the payer cover this quote: the asset going in (at most what the quote allows), and gas for the swap and the payout. */
+  async function fundLack(q: FundQuote, from: FundToken): Promise<string | null> {
+    if (!address) return null;
+    const max = BigInt(q.quote.input?.maximumAmount ?? q.quote.input?.amount ?? "0");
+    const native = from.address === NATIVE;
+    const have = native ? await monBalance(address) : await tokenBalance(from.address, address);
+    const needs = native ? max + ENOUGH : max;
+    if (have >= needs) return null;
+    return native
+      ? `This swap needs up to ${tokenAmount(max.toString(), from.decimals, from.symbol)}, plus about ${tokenAmount(ENOUGH.toString(), from.decimals, from.symbol)} for the swap and payout network fees. Your wallet has ${tokenAmount(have.toString(), from.decimals, from.symbol)}.`
+      : `This swap needs up to ${tokenAmount(max.toString(), from.decimals, from.symbol)}. Your wallet has ${tokenAmount(have.toString(), from.decimals, from.symbol)}.`;
+  }
+
   /** Fund, step 1: quote exactly the shortfall (EXACT_OUTPUT of the payout token) from the chosen asset. */
   async function prepareFund(need: bigint, short: bigint, from = fundFrom) {
     setFund({ key: payKey, need, short, quote: null, error: null });
@@ -283,7 +308,9 @@ export default function SendFlow() {
     setPhase("quoting");
     try {
       const quote = await getQuote(address, from.address, short.toString());
-      setFund({ key: payKey, need, short, quote, error: null });
+      const lack = await fundLack(quote, from).catch(() => null);
+      setNow(Date.now());
+      setFund({ key: payKey, need, short, quote, error: null, lack });
     } catch (e) {
       setFund({ key: payKey, need, short, quote: null, error: (e as Error).message });
     } finally {
@@ -306,6 +333,8 @@ export default function SendFlow() {
         q = await getQuote(address, fundFrom.address, fund.short.toString());
         setFund((f) => (f ? { ...f, quote: q, error: null } : f));
       }
+      const lack = await fundLack(q, fundFrom);
+      if (lack) { setFund((f) => (f ? { ...f, quote: q, lack } : f)); throw new Error(`${lack} Nothing was swapped.`); }
       if (q.routing !== "CLASSIC") throw new Error("Uniswap offered a route Weep doesn't use on this network. Refresh the quote.");
       if (fundFrom.address !== NATIVE) {
         const max = q.quote.input?.maximumAmount ?? q.quote.input?.amount ?? "0";
@@ -397,7 +426,7 @@ export default function SendFlow() {
             <div className={`m-composer${reading ? " is-busy" : ""}`}>
               <label className="sr-only" htmlFor="s-text">Who you&apos;re paying, and how much</label>
               <textarea ref={say} id="s-text" className="m-input" rows={5} value={text} maxLength={6000} disabled={reading}
-                placeholder={"$60 to Sam, Ama and Kai. Sam gets half.\nsam@mail.com, ama@mail.com, kai@mail.com"}
+                placeholder={NET.ens ? "$60 to Sam, Ama and Kai. Sam gets half.\nsam.eth, ama@mail.com, kai.eth" : "$60 to Sam, Ama and Kai. Sam gets half.\nsam@mail.com, ama@mail.com, kai@mail.com"}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && text.trim()) read(); }} />
               <button type="button" className="m-send" onClick={read} disabled={!text.trim() || reading} aria-label="Read it">
@@ -454,7 +483,7 @@ export default function SendFlow() {
                       <span className={x.name || x.contact ? "i-avatar" : "i-avatar is-empty"} aria-hidden>{x.name || x.contact ? initials(x.name || x.contact) : i + 1}</span>
                       <span className="i-who">
                         <input className="i-name" value={x.name} placeholder="Name" maxLength={40} disabled={busy} aria-label={`Person ${i + 1} name`} onChange={(e) => edit(x.key, { name: e.target.value })} />
-                        <input className={`i-contact${bad || (!r.contact && r.name) ? " is-missing" : ""}`} placeholder="Email or wallet 0x…" disabled={busy} aria-label={`${x.name || `Person ${i + 1}`}: email or wallet`}
+                        <input className={`i-contact${bad || (!r.contact && r.name) ? " is-missing" : ""}`} placeholder={NET.ens ? "Email, name.eth or 0x…" : "Email or wallet 0x…"} disabled={busy} aria-label={`${x.name || `Person ${i + 1}`}: ${NET.ens ? "email, ENS name or wallet" : "email or wallet"}`}
                           value={editing !== x.key && isWallet(x.contact) ? short(x.contact.trim()) : x.contact} title={x.contact || undefined}
                           onFocus={() => setEditing(x.key)} onBlur={() => setEditing(null)}
                           inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => edit(x.key, { contact: e.target.value })} />
@@ -463,11 +492,11 @@ export default function SendFlow() {
                           if (!v || v === "loading") return <span className="i-ens is-wait">Resolving on ENS…</span>;
                           if (v === "failed" || !v.address) return <span className="i-ens is-bad"><TriangleAlert size={12} aria-hidden /> No wallet set for this name</span>;
                           const where = <a href={`${EXPLORER}/address/${v.address}`} target="_blank" rel="noreferrer">{short(v.address)}</a>;
-                          if (v.fit === "accepts") return <span className="i-ens is-ok"><BadgeCheck size={12} aria-hidden /> {where} · takes {NET.token.symbol}{v.rank === 1 ? ", first choice" : ` (choice ${v.rank})`}</span>;
-                          if (v.fit === "no-preference") return <span className="i-ens is-ok"><BadgeCheck size={12} aria-hidden /> {where} · no payment preference set</span>;
+                          if (v.fit === "accepts") return <span className="i-ens is-ok"><BadgeCheck size={12} aria-hidden /> {where} <span className="i-ens-note">takes {NET.token.symbol}{v.rank === 1 ? ", first choice" : ` (choice ${v.rank})`}</span></span>;
+                          if (v.fit === "no-preference") return <span className="i-ens is-ok"><BadgeCheck size={12} aria-hidden /> {where} <span className="i-ens-note">no payment preference set</span></span>;
                           return (
                             <span className={`i-ens ${preferenceOk[v.name] ? "is-ok" : "is-warn"}`}>
-                              <TriangleAlert size={12} aria-hidden /> {where} · prefers {v.preference?.[0] ? describeAsset(v.preference[0]) : "another asset"}
+                              <TriangleAlert size={12} aria-hidden /> {where} <span className="i-ens-note">prefers {v.preference?.[0] ? describeAsset(v.preference[0]) : "another asset"}</span>
                               {!preferenceOk[v.name] && <button type="button" className="i-ens-ok" disabled={busy} onClick={() => setPreferenceOk((m) => ({ ...m, [v.name]: true }))}>Pay in {NET.token.symbol} anyway</button>}
                             </span>
                           );
@@ -529,9 +558,14 @@ export default function SendFlow() {
                     {fund.quote.quote.routeString && <div><dt>Route</dt><dd className="i-fund-route">{fund.quote.quote.routeString}</dd></div>}
                   </dl>
                 )}
+                {fund.quote && (() => {
+                  const left = Math.ceil((fund.quote.receivedAt + QUOTE_TTL_MS - now) / 1000);
+                  return <p className={`i-fund-ttl${left <= 0 ? " is-expired" : ""}`} aria-live="off">{left > 0 ? `Quote good for ${left}s` : "Quote expired: swapping gets a fresh one first, for you to check"}</p>;
+                })()}
+                {fund.lack && <p className="m-warn" role="alert">{fund.lack}</p>}
                 {fund.error && <p className="m-error" role="alert">{fund.error}</p>}
                 <div className="i-fund-actions">
-                  <button type="button" className="btn-connect" onClick={runFund} disabled={busy || !fund.quote}>
+                  <button type="button" className="btn-connect" onClick={runFund} disabled={busy || !fund.quote || Boolean(fund.lack)}>
                     {phase === "quoting" ? "Getting a quote…" : phase === "approve" ? "Allow it in your wallet" : phase === "permit" ? "Sign the allowance" : phase === "swapping" ? "Swapping…" : `Swap for ${cash(fund.short)} ${NET.token.symbol}`}
                   </button>
                   <button type="button" className="m-text-btn" onClick={() => prepareFund(fund.need, fund.short)} disabled={busy}>Refresh quote</button>
@@ -554,6 +588,9 @@ export default function SendFlow() {
                 </AnimatePresence>
               </span>
             </button>
+            {swapHash && !fund && (
+              <p className="i-fund-landed" role="status"><Check size={14} strokeWidth={3} aria-hidden /> <span>Swap confirmed. The {NET.token.symbol} is in your wallet, ready for the payout. <a href={`${EXPLORER}/tx/${swapHash}`} target="_blank" rel="noreferrer">View the swap</a></span></p>
+            )}
             {phase === "pending" && pendingHash ? (
               <p className="m-warn" role="status">Sent, but {NET.name} hasn&apos;t confirmed it yet. It isn&apos;t complete until it confirms. <a href={`${EXPLORER}/tx/${pendingHash}`} target="_blank" rel="noreferrer">Track it</a> or tap to check again.</p>
             ) : message ? <p className="m-error" role="alert">{message}</p> : null}

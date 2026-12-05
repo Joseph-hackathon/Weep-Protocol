@@ -190,7 +190,7 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
     setSwitching(true); setSwitchError(null);
     // If the wallet stays silent, say how to fix it after 8s instead of spinning for the whole timeout
     const hint = setTimeout(() => setSwitchError(/phantom/i.test(walletName)
-      ? "No answer from Phantom. Open Phantom, turn on Testnet Mode and enable Monad in its networks, then press Switch again."
+      ? `No answer from Phantom. Open Phantom, turn on Testnet Mode and enable ${NET.name} in its networks, then press Switch again.`
       : `No answer from ${walletName}. Open it, approve the request, or pick ${CHAIN.name} there.`), 8000);
     try {
       if (direct) {
@@ -278,7 +278,7 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
                 <TriangleAlert size={16} strokeWidth={2} aria-hidden className="notice-icon" />
                 <span className="notice-text">Your wallet is on another network.</span>
                 <button type="button" className="notice-btn" onClick={switchNetwork} disabled={switching}>
-                  {switching ? <><Loader2 size={16} className="cm-spin" aria-hidden /> Switching</> : "Switch to Monad"}
+                  {switching ? <><Loader2 size={16} className="cm-spin" aria-hidden /> Switching</> : `Switch to ${NET.name}`}
                 </button>
               </span>
               {switchError && <span className="notice-error" role="alert">{switchError}</span>}
