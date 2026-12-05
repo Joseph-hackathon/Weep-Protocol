@@ -146,6 +146,13 @@ Swap and payout are **two transactions**, never presented as one. If the swap la
 
 ENSIP-25, 26, 28 and 31 are **Draft** proposals; Weep follows their published text as of December 2026. Details: [docs/payment-flow.md](docs/payment-flow.md), [docs/ens-integration.md](docs/ens-integration.md), [docs/uniswap-integration.md](docs/uniswap-integration.md), [FEEDBACK.md](FEEDBACK.md).
 
+**Weep on Sepolia (11155111)** · full record: [contracts/deployments/sepolia.json](contracts/deployments/sepolia.json)
+
+| Contract | Address |
+|---|---|
+| WeepPay: one payment to many people, 0.3% fee on top | [`0xFf1AeA63B6d86F123814CBA016b232d8C4439879`](https://sepolia.etherscan.io/address/0xFf1AeA63B6d86F123814CBA016b232d8C4439879) |
+| WeepPools: a tip pool for every business, 0.5% fee on tips | [`0x04f210443a44F485DA4862fe20b34A2EBF5D3Ac6`](https://sepolia.etherscan.io/address/0x04f210443a44F485DA4862fe20b34A2EBF5D3Ac6) |
+
 **External contracts on Sepolia (11155111)**
 
 | Contract | Address |
