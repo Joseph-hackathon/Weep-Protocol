@@ -6,7 +6,7 @@
  * and connect in one approval with no extra sign-in message.
  */
 import { useSyncExternalStore } from "react";
-import { monadTestnet } from "viem/chains";
+import { CHAIN, NET } from "./network";
 
 export type Eip1193 = {
   request: (args: { method: string; params?: unknown[] | object }) => Promise<unknown>;
@@ -112,9 +112,9 @@ export function disconnectDirect() {
 }
 
 export type ChainSpec = { id: number; name: string; rpc: string; explorer: string; symbol: string };
-export const MONAD_CHAIN: ChainSpec = {
-  id: monadTestnet.id, name: monadTestnet.name, rpc: monadTestnet.rpcUrls.default.http[0],
-  explorer: monadTestnet.blockExplorers.default.url, symbol: monadTestnet.nativeCurrency.symbol,
+export const NETWORK_CHAIN: ChainSpec = {
+  id: CHAIN.id, name: CHAIN.name, rpc: CHAIN.rpcUrls.default.http[0],
+  explorer: NET.explorer, symbol: CHAIN.nativeCurrency.symbol,
 };
 
 /** Wallets report "I don't know this network" in different ways; catch them all. */

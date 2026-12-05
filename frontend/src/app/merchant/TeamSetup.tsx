@@ -13,6 +13,7 @@ import { setupMessage } from "../setup-message";
 import { ensureGas } from "../gas";
 import { poolLink } from "../pool-link";
 import QrLink from "../QrLink";
+import { NATIVE_SYMBOL, NET } from "../network";
 
 /**
  * Merchant one-prompt setup (co-founder's architecture):
@@ -193,7 +194,7 @@ export default function TeamSetup() {
       setSteps((s) => ({ ...s, pool: "working" }));
       if (!(await ensureGas(wallet))) {
         window.open(FAUCET, "_blank", "noopener");
-        throw new Error("Saving needs a little MON for the network fee. Get some free from the faucet, then try again.");
+        throw new Error(`Saving needs a little ${NATIVE_SYMBOL} for the network fee. Get some free from the faucet, then try again.`);
       }
       const names = team.map((p) => p.name.trim());
       const wallets = team.map((p) => p.wallet as `0x${string}`);
@@ -202,7 +203,7 @@ export default function TeamSetup() {
       const hash = poolAt
         ? await wallet.send({ to: poolAt as `0x${string}`, data: encodeFunctionData({ abi, functionName: "configure", args: [...split, names, wallets, groups] }) })
         : await wallet.send({ to: WEEP_POOLS, data: encodeFunctionData({ abi, functionName: "create", args: [...split, names, wallets, groups] }) });
-      if (!(await waitForReceipt(hash))) throw new Error("Monad turned it down. Check every name is different and the split adds up to 100.");
+      if (!(await waitForReceipt(hash))) throw new Error(`${NET.name} turned it down. Check every name is different and the split adds up to 100.`);
       const mine = poolAt ?? (await poolOf(address));
       setPoolAt(mine);
       setSteps((s) => ({ ...s, pool: "done" }));
@@ -238,10 +239,10 @@ export default function TeamSetup() {
     const dollars = waiting ?? 0;
     setPayout({ state: "confirm" });
     try {
-      if (!(await ensureGas(wallet))) { window.open(FAUCET, "_blank", "noopener"); throw new Error("Paying out needs a little MON for the network fee. Get some free from the faucet, then try again."); }
+      if (!(await ensureGas(wallet))) { window.open(FAUCET, "_blank", "noopener"); throw new Error(`Paying out needs a little ${NATIVE_SYMBOL} for the network fee. Get some free from the faucet, then try again.`); }
       const hash = await wallet.send({ to: poolAt as `0x${string}`, data: encodeFunctionData({ abi, functionName: "payoutTeam" }) });
       setPayout({ state: "sending" });
-      if (!(await waitForReceipt(hash))) throw new Error("Monad turned the payout down. Nothing moved.");
+      if (!(await waitForReceipt(hash))) throw new Error(`${NET.name} turned the payout down. Nothing moved.`);
       setPayout({ state: "done", hash, dollars });
       ausdBalance(poolAt).then((b) => setWaiting(toDollars(b))).catch(() => {});
     } catch (e) {
@@ -361,7 +362,7 @@ export default function TeamSetup() {
               <Step state={steps.wallets} title={`Wallets for ${people.length} ${people.length === 1 ? "person" : "people"}`}
                 detail={steps.wallets === "done" ? "Ready" : "One signature"} />
               <Step state={steps.pool} title={poolAt ? "Your pool: split and team" : "Your own pool, split and team"}
-                detail={steps.pool === "done" ? "Saved on Monad" : "One confirmation"} />
+                detail={steps.pool === "done" ? `Saved on ${NET.name}` : "One confirmation"} />
             </ul>
 
             {steps.wallets === "done" && (
@@ -372,7 +373,7 @@ export default function TeamSetup() {
               </ul>
             )}
 
-            {address && !wallet.onMonad ? <p className="m-warn">Your wallet is on another network. Switch to Monad at the top.</p> : null}
+            {address && !wallet.onMonad ? <p className="m-warn">Your wallet is on another network. Switch to {NET.name} at the top.</p> : null}
 
             <button type="button" className={`pay-send${running ? " is-busy" : ""}`} onClick={save}
               disabled={running || (Boolean(address) && !wallet.onMonad)} aria-busy={running || undefined}>

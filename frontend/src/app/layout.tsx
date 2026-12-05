@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AccountDock from "./AccountDock";
+import { NET } from "./network";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,7 +14,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const DESCRIPTION = "Pay a whole group at once, to the exact cent. Say who gets what, check it, and everyone is paid in one Monad transaction.";
+const DESCRIPTION = `Pay a whole group at once, to the exact cent. Say who gets what, check it, and everyone is paid in one ${NET.name} transaction.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://weep-protocol.vercel.app"),

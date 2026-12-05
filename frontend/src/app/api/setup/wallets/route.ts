@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { PrivyClient } from "@privy-io/server-auth";
 import { createPublicClient, http, parseAbi, verifyMessage } from "viem";
-import { monadTestnet } from "viem/chains";
+import { CHAIN, NET } from "../../../network";
 import { WEEP_POOLS, setupMessage } from "../../../setup-message";
 
 /**
@@ -16,7 +16,7 @@ const APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmujnrzih03xh0dl9k6itwgw
 const MAX_PEOPLE = 50;
 const MAX_AGE_MS = 10 * 60 * 1000;
 
-const client = createPublicClient({ chain: monadTestnet, transport: http(process.env.NEXT_PUBLIC_MONAD_RPC || undefined) });
+const client = createPublicClient({ chain: CHAIN, transport: http(NET.rpc) });
 const roles = parseAbi(["function owner() view returns (address)"]);
 const factory = parseAbi(["function isPool(address) view returns (bool)", "function predict(address) view returns (address)"]);
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);

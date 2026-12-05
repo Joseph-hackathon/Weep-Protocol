@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
+import { NET } from "./network";
 
 /** The card a shared link shows (Open Graph and X): Weep's line on its dark canvas. */
-export const alt = "Weep: pay a whole group at once, to the exact cent, on Monad.";
+export const alt = `Weep: pay a whole group at once, to the exact cent, on ${NET.name}.`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -15,11 +16,11 @@ export default function OpengraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ fontSize: 96, fontWeight: 600, letterSpacing: -3, lineHeight: 1.05 }}>Gratitude, onchain.</div>
-          <div style={{ fontSize: 38, color: "rgba(243,240,255,0.72)", lineHeight: 1.3, maxWidth: 940 }}>Pay a whole group at once, to the exact cent. Everyone is paid in one Monad transaction.</div>
+          <div style={{ fontSize: 38, color: "rgba(243,240,255,0.72)", lineHeight: 1.3, maxWidth: 940 }}>{`Pay a whole group at once, to the exact cent. Everyone is paid in one ${NET.name} transaction.`}</div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, color: "rgba(243,240,255,0.5)" }}>
           <span>weep-protocol.vercel.app</span>
-          <span>@WeepProtocol · Monad testnet</span>
+          <span>{`@WeepProtocol · ${NET.label}`}</span>
         </div>
       </div>
     ),

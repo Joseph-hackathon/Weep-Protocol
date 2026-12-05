@@ -9,6 +9,7 @@ import { ChevronRight } from "lucide-react";
 import HeroFlower from "./HeroFlower";
 import Kinetic from "./Kinetic";
 import { ROLES, SIDES, type Side } from "./roles";
+import { NET } from "./network";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const FOLD_MS = 380; // petals fold upright before the hand-off (HeroFlower: 0.32s)
@@ -69,7 +70,7 @@ function Intro({ leaving, ghost, returning, onStart }: { leaving: boolean; ghost
       >
         <h1 className="hero-title"><Kinetic text="Gratitude, onchain." accent="onchain." /></h1>
         <p className="hero-sub rise" style={{ ["--d" as string]: "260ms" }}>
-          Every tip reaches the people who earned it — split clearly, paid automatically, and verified on Monad.
+          Every tip reaches the people who earned it — split clearly, paid automatically, and verified on {NET.name}.
         </p>
         <button type="button" className="btn-connect hero-cta rise" style={{ ["--d" as string]: "380ms" }} onClick={onStart} disabled={leaving}>
           Get started

@@ -4,17 +4,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnectWallet, useCreateWallet, usePrivy, useWallets } from "@privy-io/react-auth";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Loader2, TriangleAlert } from "lucide-react";
-import { createPublicClient, formatEther, http, stringToHex } from "viem";
-import { monadTestnet } from "viem/chains";
+import { createPublicClient, formatEther, http, stringToHex, toHex } from "viem";
+import { CHAIN, NET } from "./network";
 import AccountMenu from "./AccountMenu";
 import ConnectModal from "./ConnectModal";
 import { saveLastMethod } from "./last-method";
-import { MONAD_CHAIN, directProvider, disconnectDirect, forgetSavedConnections, setSignedOut, switchDirect, switchProvider, useDirectWallets, useSignedOut, type Eip1193 } from "./wallet-store";
-import { publishWallet, type Tx } from "./wallet-bridge";
+import { NETWORK_CHAIN, directProvider, disconnectDirect, forgetSavedConnections, setSignedOut, switchDirect, switchProvider, useDirectWallets, useSignedOut, type Eip1193 } from "./wallet-store";
+import { publishWallet, type Tx, type TypedData } from "./wallet-bridge";
 import { RPC, ausdBalance, toDollars } from "./chain";
 
-const client = createPublicClient({ chain: monadTestnet, transport: http(RPC) });
-const MONAD = `eip155:${monadTestnet.id}`;
+const client = createPublicClient({ chain: CHAIN, transport: http(RPC) });
+const CHAIN_CAIP = `eip155:${CHAIN.id}`;
+
+/** The EIP712Domain fields a domain actually uses, in the standard order (wallets need them listed). */
+function domainFields(domain: Record<string, unknown>) {
+  const all = [["name", "string"], ["version", "string"], ["chainId", "uint256"], ["verifyingContract", "address"], ["salt", "bytes32"]] as const;
+  return all.filter(([k]) => domain[k] !== undefined).map(([name, type]) => ({ name, type }));
+}
 
 /** Live native balance, refreshed every 10s while connected. */
 function useBalance(address?: string) {
@@ -87,7 +93,7 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
   const visibleWallets = signedOut ? privyWallets.filter((w) => w.walletClientType === "privy" && authenticated) : privyWallets;
   const privyWallet = visibleWallets.find((w) => w.walletClientType === "privy") ?? visibleWallets[0];
   const address = direct?.address ?? privyWallet?.address ?? (authenticated ? user?.wallet?.address : undefined);
-  const onRightNetwork = direct ? direct.chainId === monadTestnet.id : !privyWallet?.chainId || privyWallet.chainId === MONAD;
+  const onRightNetwork = direct ? direct.chainId === CHAIN.id : !privyWallet?.chainId || privyWallet.chainId === CHAIN_CAIP;
   const via = direct?.wallet.name ?? user?.email?.address ?? (user?.linkedAccounts.some((a) => a.type === "passkey") ? "Passkey" : undefined);
   const settingUp = authenticated && !address; // signed in; Privy is creating the wallet
   const { createWallet } = useCreateWallet();
@@ -119,12 +125,17 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
       return p;
     };
     const send = async (tx: Tx) =>
-      (await (await provider()).request({ method: "eth_sendTransaction", params: [{ from: address, to: tx.to, data: tx.data }] })) as `0x${string}`;
+      (await (await provider()).request({ method: "eth_sendTransaction", params: [{ from: address, to: tx.to, data: tx.data, ...(tx.value ? { value: toHex(tx.value) } : {}) }] })) as `0x${string}`;
     const sign = async (message: string) =>
       (await (await provider()).request({ method: "personal_sign", params: [stringToHex(message), address] })) as `0x${string}`;
+    const signTyped = async (data: TypedData) => {
+      const types = { EIP712Domain: domainFields(data.domain), ...data.types };
+      const payload = JSON.stringify({ ...data, types }, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+      return (await (await provider()).request({ method: "eth_signTypedData_v4", params: [address, payload] })) as `0x${string}`;
+    };
     // Only an email wallet made by Privy can have its first fee covered (the server checks it is theirs).
     const token = !direct && privyWallet?.walletClientType === "privy" ? getAccessToken : null;
-    publishWallet({ address: address as `0x${string}`, onMonad: onRightNetwork, send, sign, via: via ?? null, token });
+    publishWallet({ address: address as `0x${string}`, onMonad: onRightNetwork, send, sign, signTyped, via: via ?? null, token });
     return () => publishWallet(null);
   }, [address, onRightNetwork, direct, privyWallet, via, getAccessToken]);
 
@@ -179,21 +190,21 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
     setSwitching(true); setSwitchError(null);
     // If the wallet stays silent, say how to fix it after 8s instead of spinning for the whole timeout
     const hint = setTimeout(() => setSwitchError(/phantom/i.test(walletName)
-      ? "No answer from Phantom. Open Phantom, turn on Testnet Mode and enable Monad in its networks, then press Switch again."
-      : `No answer from ${walletName}. Open it, approve the request, or pick ${monadTestnet.name} there.`), 8000);
+      ? `No answer from Phantom. Open Phantom, turn on Testnet Mode and enable ${NET.name} in its networks, then press Switch again.`
+      : `No answer from ${walletName}. Open it, approve the request, or pick ${CHAIN.name} there.`), 8000);
     try {
       if (direct) {
-        await switchDirect(MONAD_CHAIN);
+        await switchDirect(NETWORK_CHAIN);
       } else if (privyWallet && privyWallet.walletClientType !== "privy") {
         // Wallet connected through Privy's window: use the same robust switch on its own provider
         const provider = await privyWallet.getEthereumProvider();
         const name = privyWallet.meta?.name || "Your wallet";
-        await switchProvider(provider as unknown as Eip1193, name, MONAD_CHAIN);
+        await switchProvider(provider as unknown as Eip1193, name, NETWORK_CHAIN);
       } else {
-        await privyWallet?.switchChain(monadTestnet.id);
+        await privyWallet?.switchChain(CHAIN.id);
       }
     } catch (e) {
-      setSwitchError((e as Error)?.message || `Couldn't switch. Open your wallet and choose ${monadTestnet.name}.`);
+      setSwitchError((e as Error)?.message || `Couldn't switch. Open your wallet and choose ${CHAIN.name}.`);
     }
     clearTimeout(hint);
     setSwitching(false);
@@ -234,13 +245,13 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
       ) : (
         <AccountMenu
           address={address}
-          networkName={monadTestnet.name}
+          networkName={CHAIN.name}
           via={via}
           onRightNetwork={onRightNetwork}
           balance={balance}
-          balanceSymbol={monadTestnet.nativeCurrency.symbol}
+          balanceSymbol={CHAIN.nativeCurrency.symbol}
           dollars={dollars}
-          explorerUrl={`${monadTestnet.blockExplorers.default.url}/address/${address}`}
+          explorerUrl={`${NET.explorer}/address/${address}`}
           onSwitchNetwork={switchNetwork}
           onDisconnect={disconnect}
         />
@@ -267,7 +278,7 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
                 <TriangleAlert size={16} strokeWidth={2} aria-hidden className="notice-icon" />
                 <span className="notice-text">Your wallet is on another network.</span>
                 <button type="button" className="notice-btn" onClick={switchNetwork} disabled={switching}>
-                  {switching ? <><Loader2 size={16} className="cm-spin" aria-hidden /> Switching</> : "Switch to Monad"}
+                  {switching ? <><Loader2 size={16} className="cm-spin" aria-hidden /> Switching</> : `Switch to ${NET.name}`}
                 </button>
               </span>
               {switchError && <span className="notice-error" role="alert">{switchError}</span>}

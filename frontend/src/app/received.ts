@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ausdBalance, isKnownPool, isWeepPool, receivedRecently, toDollars } from "./chain";
+import { CENT, ausdBalance, isKnownPool, isWeepPool, receivedRecently, toDollars } from "./chain";
 
 /**
  * What a wallet holds and what reached it: shared by My money (individuals) and the Employee Dashboard
@@ -44,7 +44,7 @@ export function useReceived(address: string | null | undefined) {
         setBalance({ of: address, dollars: toDollars(b) });
         const added = recent
           .filter((m) => !seen.current.has(m.hash + m.from))
-          .map((m) => ({ hash: m.hash, from: m.from, cents: Number(m.units / BigInt(10) ** BigInt(16)), at: m.at }));
+          .map((m) => ({ hash: m.hash, from: m.from, cents: Number(m.units / CENT), at: m.at }));
         if (added.length) {
           added.forEach((r) => seen.current.add(r.hash + r.from));
           // Which senders are a business's tip pool, so those payments read "team tips"

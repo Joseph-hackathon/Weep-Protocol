@@ -3,13 +3,17 @@ import Link from "next/link";
 import DocPage, { Part, REPO } from "../DocPage";
 import { PAY } from "../pay";
 import { WEEP_POOLS } from "../setup-message";
+import { NATIVE_SYMBOL, NET } from "../network";
+import { IDENTITY_REGISTRY } from "../ens";
+
+const ADDRESS_ON = `Address on ${NET.label} (chain ${NET.chain.id})`;
 
 export const metadata: Metadata = {
   title: "How money moves · Weep",
   description: "Where your money goes on Weep, Weep's fee, what the code guarantees, what the AI does, and what to know about a testnet preview.",
 };
 
-const EXPLORER = "https://testnet.monadexplorer.com";
+const EXPLORER = NET.explorer;
 const SRC = `${REPO}/blob/main`;
 // Our own run on the current contracts: a $100.00 payment to three people, plus the $0.30 fee. Shown once filled in.
 const PROOF_TX = "0x6f4558cbc4837385f5d5b198cdf2059d571d223fb382d014ab9159786b71b3c0";
@@ -34,12 +38,12 @@ export default function Page() {
           <li><strong>Describe it.</strong> Write who gets what, in your own words. For example: &ldquo;$60 to Sam, Ama and Kai, Sam gets half&rdquo;. You can also add people yourself.</li>
           <li><strong>Check it.</strong> Weep lists every person with their exact amount, worked out by Weep&apos;s own code. Change anything you like. If something doesn&apos;t add up, Weep says so and won&apos;t send.</li>
           <li><strong>Reach emails.</strong> If you&apos;re paying people by email, your wallet signs once so Weep can find, or create, their wallets.</li>
-          <li><strong>Cover the fee.</strong> If you signed in with email and your wallet is low on MON, Weep sends it a little test MON for the network fee first.</li>
+          <li><strong>Cover the fee.</strong> If you signed in with email and your wallet is low on {NATIVE_SYMBOL}, Weep sends it a little test {NATIVE_SYMBOL} for the network fee first.</li>
           <li><strong>Top up test dollars.</strong> If your balance is short, Weep adds test dollars to your wallet first. That&apos;s possible only because this is testnet.</li>
           <li><strong>See the fee.</strong> Weep&apos;s 0.3% fee is shown before you sign, on top of the total: everyone still gets their full amount.</li>
           <li><strong>Allow the exact total.</strong> Your wallet lets the payment contract use exactly the total you reviewed plus the fee, to the cent.</li>
           <li><strong>Send once.</strong> One transaction pays everyone at the same moment.</li>
-          <li><strong>Get your receipt.</strong> The receipt is read back from Monad: what actually reached each person and the fee paid, with a link to the transaction.</li>
+          <li><strong>Get your receipt.</strong> The receipt is read back from {NET.name}: what actually reached each person and the fee paid, with a link to the transaction.</li>
         </ol>
       </Part>
 
@@ -60,11 +64,11 @@ export default function Page() {
           <li><strong>0.3% on personal payments</strong> (Send). Paying $100.00 to three people costs you $100.30.</li>
           <li><strong>0.5% on business tips</strong>, named or to the whole team. A $10.00 team tip costs the guest $10.05, and the team receives $10.00.</li>
         </ul>
-        <p>The fee is worked out on Monad: the amount times the rate, rounded down. You see it before you sign, and the contract takes exactly the fee you saw. Each rate and its recipient are fixed for good when the contract is deployed, with rates capped at 1%. On testnet the fee is paid in test dollars.</p>
+        <p>The fee is worked out on {NET.name}: the amount times the rate, rounded down. You see it before you sign, and the contract takes exactly the fee you saw. Each rate and its recipient are fixed for good when the contract is deployed, with rates capped at 1%. On testnet the fee is paid in test dollars.</p>
       </Part>
 
       <Part id="guarantees" title="What the code guarantees">
-        <p>The WeepPay contract enforces these rules on Monad itself, whatever any website sends it:</p>
+        <p>The WeepPay contract enforces these rules on {NET.name} itself, whatever any website sends it:</p>
         <div className="doc-table" role="region" aria-label="Guarantees enforced by WeepPay" tabIndex={0}>
           <table>
             <thead><tr><th scope="col">Guarantee</th><th scope="col">How</th></tr></thead>
@@ -89,11 +93,11 @@ export default function Page() {
 
       <Part id="tips" title="Tips and business pools">
         <ul>
-          <li><strong>Every business has its own pool.</strong> Setting up a team in the Merchant Portal creates the business&apos;s own pool on Monad in one confirmation, owned by its wallet. Its table code opens exactly that pool, and Weep confirms the code leads to a real Weep pool before anyone sends.</li>
+          <li><strong>Every business has its own pool.</strong> Setting up a team in the Merchant Portal creates the business&apos;s own pool on {NET.name} in one confirmation, owned by its wallet. Its table code opens exactly that pool, and Weep confirms the code leads to a real Weep pool before anyone sends.</li>
           <li><strong>Tip a person by name.</strong> The tip goes straight from the guest to that person&apos;s wallet, 100%, through the pool&apos;s <code>tipIndividual</code>, with the 0.5% fee on top. It goes directly to them. The tip carries the wallet the guest saw for that name, so it always reaches the person the guest chose.</li>
           <li><strong>Tip the whole team.</strong> The tip goes into the business&apos;s pool through <code>tipTeam</code>, 100%, with the fee on top, and waits there until it&apos;s paid out. The payout splits it between groups (floor, kitchen, bar) by the business&apos;s rule, and evenly within each group. An empty group passes its share to the others. A remainder smaller than a cent can stay in the pool, and it goes out with the next payout.</li>
           <li><strong>Anyone can pay out.</strong> Staff get paid on their own schedule: anyone can pay a pool out, from the table code&apos;s <em>Split details</em>. The money always goes to the saved team, by the saved split.</li>
-          <li><strong>Who controls a pool.</strong> Only the wallet that owns the pool can change the team and the split. Weep can&apos;t. Every team change and payout is public on Monad, so anyone can check it.</li>
+          <li><strong>Who controls a pool.</strong> Only the wallet that owns the pool can change the team and the split. Weep can&apos;t. Every team change and payout is public on {NET.name}, so anyone can check it.</li>
         </ul>
         <p>Read the contracts: <a href={`${SRC}/contracts/contracts/WeepPools.sol`} target="_blank" rel="noreferrer">WeepPools.sol</a> and <a href={`${SRC}/contracts/contracts/TipPool.sol`} target="_blank" rel="noreferrer">TipPool.sol</a>.</p>
       </Part>
@@ -112,17 +116,18 @@ export default function Page() {
       </Part>
 
       <Part id="proof" title="Check it yourself">
-        <div className="doc-table" role="region" aria-label="Weep contracts on Monad testnet" tabIndex={0}>
+        <div className="doc-table" role="region" aria-label={`Weep contracts on ${NET.label}`} tabIndex={0}>
           <table>
-            <thead><tr><th scope="col">Contract</th><th scope="col">Address on Monad testnet (chain 10143)</th></tr></thead>
+            <thead><tr><th scope="col">Contract</th><th scope="col">{ADDRESS_ON}</th></tr></thead>
             <tbody>
-              <tr><th scope="row">WeepPay: one payment to many people</th><td data-label="Address on Monad testnet (chain 10143)"><a href={`${EXPLORER}/address/${PAY}`} target="_blank" rel="noreferrer"><code>{PAY}</code></a></td></tr>
-              <tr><th scope="row">WeepPools: a tip pool for every business</th><td data-label="Address on Monad testnet (chain 10143)"><a href={`${EXPLORER}/address/${WEEP_POOLS}`} target="_blank" rel="noreferrer"><code>{WEEP_POOLS}</code></a></td></tr>
-              <tr><th scope="row">AUSD (test): the dollars Weep uses</th><td data-label="Address on Monad testnet (chain 10143)"><a href={`${EXPLORER}/address/0xcEF38D455529Dbc2e37654452C288C25e18ADea4`} target="_blank" rel="noreferrer"><code>0xcEF38D455529Dbc2e37654452C288C25e18ADea4</code></a></td></tr>
-            </tbody>
+              <tr><th scope="row">WeepPay: one payment to many people</th><td data-label={ADDRESS_ON}><a href={`${EXPLORER}/address/${PAY}`} target="_blank" rel="noreferrer"><code>{PAY}</code></a></td></tr>
+              <tr><th scope="row">WeepPools: a tip pool for every business</th><td data-label={ADDRESS_ON}><a href={`${EXPLORER}/address/${WEEP_POOLS}`} target="_blank" rel="noreferrer"><code>{WEEP_POOLS}</code></a></td></tr>
+              <tr><th scope="row">{NET.token.mintable ? `${NET.token.symbol} (test): the dollars Weep uses` : `${NET.token.symbol}: the dollars Weep pays in`}</th><td data-label={ADDRESS_ON}><a href={`${EXPLORER}/address/${NET.token.address}`} target="_blank" rel="noreferrer"><code>{NET.token.address}</code></a></td></tr>
+              {NET.ens && <tr><th scope="row">ERC-8004 IdentityRegistry: the settlement agent&apos;s on-chain identity</th><td data-label={ADDRESS_ON}><a href={`${EXPLORER}/address/${IDENTITY_REGISTRY}`} target="_blank" rel="noreferrer"><code>{IDENTITY_REGISTRY}</code></a></td></tr>}
+</tbody>
           </table>
         </div>
-        {isHash(PROOF_TX) && (
+        {!NET.ens && isHash(PROOF_TX) && (
           <p>An example payment: <a href={`${EXPLORER}/tx/${PROOF_TX}`} target="_blank" rel="noreferrer">one WeepPay transaction</a> paid $100.00 to three people, as $33.34, $33.33 and $33.33, and the sender paid the $0.30 fee on top. Each person received exactly their share.</p>
         )}
         <p>Every payment in Weep links to its own transaction, so you can check it yourself.</p>
@@ -130,13 +135,13 @@ export default function Page() {
 
       <Part id="limits" title="Good to know">
         <ul>
-          <li><strong>Payments are final.</strong> Once Monad records a payment, it belongs to the person who received it, who can send it back if needed.</li>
-          <li><strong>Testnet preview.</strong> Weep runs on Monad testnet with test dollars, and its contracts may move to new versions as it grows.</li>
+          <li><strong>Payments are final.</strong> Once {NET.name} records a payment, it belongs to the person who received it, who can send it back if needed.</li>
+          <li><strong>Testnet preview.</strong> This version of Weep runs on {NET.label} with test dollars, and its contracts may move to new versions as it grows.</li>
           <li><strong>Independent audit next.</strong> The contracts are fully tested, and an independent audit comes before mainnet.</li>
           <li><strong>Check each address.</strong> Money goes to exactly the wallet or email you enter, so the review shows every one.</li>
-          <li><strong>Network fees.</strong> Each transaction needs a little MON. Weep covers the first fees of a new account made with email or a passkey; a wallet you connect yourself gets MON free from the <a href="https://faucet.monad.xyz" target="_blank" rel="noreferrer">Monad faucet</a>.</li>
-          <li><strong>Recent activity in the app.</strong> My money and the Employee Dashboard show payments as they arrive, plus what they remember on your device. The full history of any wallet is always on the <a href={EXPLORER} target="_blank" rel="noreferrer">Monad testnet explorer</a>.</li>
-          <li><strong>Built on trusted services.</strong> Signing in uses Privy, reading descriptions uses the Gemini API, and payments use Monad. Every payment confirms in full, in one step.</li>
+          <li><strong>Network fees.</strong> Each transaction needs a little {NATIVE_SYMBOL}. Weep covers the first fees of a new account made with email or a passkey; a wallet you connect yourself gets {NATIVE_SYMBOL} free from the <a href={NET.faucet} target="_blank" rel="noreferrer">{NET.name} faucet</a>.</li>
+          <li><strong>Recent activity in the app.</strong> My money and the Employee Dashboard show payments as they arrive, plus what they remember on your device. The full history of any wallet is always on the <a href={EXPLORER} target="_blank" rel="noreferrer">{NET.label} explorer</a>.</li>
+          <li><strong>Built on trusted services.</strong> Signing in uses Privy, reading descriptions uses the Gemini API, and payments use {NET.name}. Every payment confirms in full, in one step.</li>
         </ul>
         <p>See also the <Link href="/terms">Terms of use</Link> and the <Link href="/privacy">Privacy notice</Link>.</p>
       </Part>

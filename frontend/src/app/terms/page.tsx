@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { X_URL } from "../SiteFooter";
 import DocPage, { Part, CONTACT, REPO } from "../DocPage";
+import { NET } from "../network";
 
 export const metadata: Metadata = {
   title: "Terms of use · Weep",
@@ -29,7 +30,7 @@ export default function Page() {
       </Part>
 
       <Part id="preview" title="A testnet preview">
-        <p>Weep is a working preview built for the Monad Metropolis hackathon. It runs only on Monad testnet (chain ID 10143), a public network for testing.</p>
+        <p>Weep is a working preview built for the Monad Metropolis hackathon. This version runs only on {NET.label} (chain ID {NET.chain.id}), a public network for testing.</p>
         <ul>
           <li>The dollars in Weep are a test token. Anyone can create more of them, and they can&apos;t be exchanged for real money.</li>
           <li>Weep is not a bank, a payment service or an exchange. It doesn&apos;t hold deposits, convert currencies or move real money.</li>

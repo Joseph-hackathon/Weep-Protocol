@@ -1,6 +1,7 @@
 "use client";
 
 import { monBalance, waitForReceipt } from "./chain";
+import { NET } from "./network";
 import type { WalletState } from "./wallet-bridge";
 
 /**
@@ -9,7 +10,8 @@ import type { WalletState } from "./wallet-bridge";
  * sponsor wallet), and this waits until it lands. Anything else, or if covering isn't switched on: false, and
  * the page points to Monad's faucet.
  */
-const ENOUGH = BigInt(5) * BigInt(10) ** BigInt(16); // 0.05 MON, the same line the server uses
+// 0.05 MON on Monad (the same line the server uses); 0.003 ETH on Sepolia, enough for a swap and a payout
+export const ENOUGH = NET.id === "sepolia" ? BigInt(3) * BigInt(10) ** BigInt(15) : BigInt(5) * BigInt(10) ** BigInt(16);
 
 export async function ensureGas(wallet: WalletState): Promise<boolean> {
   if (!wallet.address) return false;

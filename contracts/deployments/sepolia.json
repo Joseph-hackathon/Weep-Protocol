@@ -1,0 +1,22 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployedAt": "2026-12-05T10:03:50.498Z",
+  "deployer": "0xf857184004D6f7c78D89577595baCd6113a4f6E1",
+  "payoutToken": {
+    "address": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "symbol": "USDC",
+    "decimals": 6
+  },
+  "feeRecipient": "0xf857184004D6f7c78D89577595baCd6113a4f6E1",
+  "WeepPay": {
+    "address": "0xFf1AeA63B6d86F123814CBA016b232d8C4439879",
+    "feeBps": 30,
+    "tx": "0x0b854ace8e68224c36ff0eb53ab388e58a8da11c0b2746bd0eeb741941190003"
+  },
+  "WeepPools": {
+    "address": "0x04f210443a44F485DA4862fe20b34A2EBF5D3Ac6",
+    "feeBps": 50,
+    "tx": "0xe940146d2d753eac201d59cda819ec35b2c71c0e266861cb7490a551358505de"
+  }
+}

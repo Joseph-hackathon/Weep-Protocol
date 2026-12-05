@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { NET } from "./network";
 
 /**
- * Bottom of every screen: a quiet "Powered by Monad" credit, with Weep's documents and its X account in small
+ * Bottom of every screen: a quiet credit for the network this build settles on, with Weep's documents and its X account in small
  * print either side of it, so the credit stays centred (and the landing flower still grows out of it).
  * Phones: the credit, then one centred row of links beneath it.
  * The lane directly above it is reserved for the floating island (see --island-zone in globals.css),
@@ -17,17 +18,24 @@ export default function SiteFooter() {
         <Link href="/terms">Terms</Link>
         <Link href="/privacy">Privacy</Link>
       </nav>
-      <a
-        href="https://monad.xyz"
-        target="_blank"
-        rel="noreferrer"
-        className="powered-by"
-        aria-label="Powered by Monad (opens monad.xyz in a new tab)"
-      >
-        <span className="powered-by-text">Powered by</span>
-        {/* Monad's lockup with the wordmark reversed to white for dark backgrounds; the mark keeps Monad purple */}
-        <Image src="/monad-lockup-reverse.png" alt="" width={85} height={16} className="powered-by-logo" />
-      </a>
+      {NET.id === "sepolia" ? (
+        <a href="https://ethereum.org" target="_blank" rel="noreferrer" className="powered-by" aria-label="Settles on Ethereum Sepolia (opens ethereum.org in a new tab)">
+          <span className="powered-by-text">Settles on</span>
+          <span className="powered-by-word">Ethereum</span>
+        </a>
+      ) : (
+        <a
+          href="https://monad.xyz"
+          target="_blank"
+          rel="noreferrer"
+          className="powered-by"
+          aria-label="Powered by Monad (opens monad.xyz in a new tab)"
+        >
+          <span className="powered-by-text">Powered by</span>
+          {/* Monad's lockup with the wordmark reversed to white for dark backgrounds; the mark keeps Monad purple */}
+          <Image src="/monad-lockup-reverse.png" alt="" width={85} height={16} className="powered-by-logo" />
+        </a>
+      )}
       <nav className="footer-legal footer-legal-end" aria-label="More from Weep">
         <Link href="/how-money-moves">How money moves</Link>
         <a href={X_URL} target="_blank" rel="noreferrer" aria-label="Weep on X" className="footer-x">
