@@ -160,7 +160,7 @@ export default function SendFlow() {
   const shares = sharesOf(p);
   const unreachable = rows.findIndex((r) => !reachable(r.contact));
   const unnamed = rows.findIndex((r) => !r.name);
-  const issue = p.issue ?? (unnamed >= 0 ? "Give everyone a name." : unreachable >= 0 ? `Add an email or wallet for ${rows[unreachable].name}.` : rows.length > MAX_RECIPIENTS ? `Up to ${MAX_RECIPIENTS} people per payment.` : nameIssue ? nameIssue.text : null);
+  const issue = p.issue ?? (unnamed >= 0 ? "Give everyone a name." : unreachable >= 0 ? `Add an email${NET.ens ? ", ENS name" : ""} or wallet for ${rows[unreachable].name}.` : rows.length > MAX_RECIPIENTS ? `Up to ${MAX_RECIPIENTS} people per payment.` : nameIssue ? nameIssue.text : null);
   const ready = !issue && questions.length === 0;
   // Unfinished (nothing to fix yet: a total, a name or a contact still to type) is said once, on the button.
   // A real problem (amounts over the total, percentages over 100%, money left unassigned) gets the amber line.
@@ -170,7 +170,16 @@ export default function SendFlow() {
   const isFee = (m: Moved) => Boolean(fee && m.to.toLowerCase() === fee.recipient);
 
   const edit = (key: number, patch: Partial<Row>) => setPeople((list) => list.map((x) => (x.key === key ? { ...x, ...patch } : x)));
-  const add = () => setPeople((list) => [...list, person()]);
+  // A new row takes the cursor at once, so the next thing typed is that person's name
+  const add = () => {
+    const next = person();
+    setPeople((list) => [...list, next]);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLInputElement>(`[data-row="${next.key}"] .i-name`);
+      el?.focus();
+      el?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    }));
+  };
   const remove = (key: number) => setPeople((list) => list.filter((x) => x.key !== key));
 
   const read = async () => {
@@ -440,7 +449,7 @@ export default function SendFlow() {
 
         {/* 2 · Check it: the exact payment, editable */}
         {stage === "check" && (
-          <motion.div key="check" className="pay-card" {...fade}>
+          <motion.div key="check" className="pay-card is-check" {...fade}>
             <header className="pay-to">
               <button type="button" className="m-back" onClick={() => setStage("say")} aria-label="Back" disabled={busy}><ChevronLeft size={18} /></button>
               <span className="pay-to-text">
@@ -450,8 +459,9 @@ export default function SendFlow() {
             </header>
             {NET.ens && AGENT_NAME && (
               <Link href="/agent" className="i-agent">
-                Settled by <b>{AGENT_NAME}</b>
-                {agent ? (agent.registry.ok ? <span className="is-ok"><BadgeCheck size={13} aria-hidden /> ERC-8004 agent, verified on ENS</span> : <span>identity not verified</span>) : <span>checking identity…</span>}
+                <span className="i-agent-label">Settled by</span> <b>{AGENT_NAME}</b>
+                {agent ? (agent.registry.ok ? <span className="is-ok"><BadgeCheck size={13} aria-hidden /> Verified agent</span> : <span className="is-quiet">identity not verified</span>) : <span className="is-quiet">checking…</span>}
+                <ArrowUpRight size={13} className="i-agent-go" aria-hidden />
               </Link>
             )}
 
@@ -473,13 +483,13 @@ export default function SendFlow() {
             </label>
 
             <ul className="i-rows">
-              {people.length > 0 && <li className="i-head" aria-hidden><span>Person</span><span>Gets</span></li>}
+              {people.length > 0 && <li className="i-head" aria-hidden><span>{count(people.length)}</span><span>Gets</span></li>}
               <AnimatePresence initial={false}>
                 {people.map((x, i) => {
                   const r = rows[i];
                   const bad = r.contact && !reachable(r.contact);
                   return (
-                    <motion.li key={x.key} className="i-row" layout={reduce ? false : "position"} initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}>
+                    <motion.li key={x.key} data-row={x.key} className="i-row" layout={reduce ? false : "position"} initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}>
                       <span className={x.name || x.contact ? "i-avatar" : "i-avatar is-empty"} aria-hidden>{x.name || x.contact ? initials(x.name || x.contact) : i + 1}</span>
                       <span className="i-who">
                         <input className="i-name" value={x.name} placeholder="Name" maxLength={40} disabled={busy} aria-label={`Person ${i + 1} name`} onChange={(e) => edit(x.key, { name: e.target.value })} />
@@ -489,7 +499,7 @@ export default function SendFlow() {
                           inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => edit(x.key, { contact: e.target.value })} />
                         {isName(r.contact) && (() => {
                           const v = names[r.contact.toLowerCase()];
-                          if (!v || v === "loading") return <span className="i-ens is-wait">Resolving on ENS…</span>;
+                          if (!v || v === "loading") return <span className="i-ens is-wait"><span className="i-ens-dot" aria-hidden /> Resolving on ENS…</span>;
                           if (v === "failed" || !v.address) return <span className="i-ens is-bad"><TriangleAlert size={12} aria-hidden /> No wallet set for this name</span>;
                           const where = <a href={`${EXPLORER}/address/${v.address}`} target="_blank" rel="noreferrer">{short(v.address)}</a>;
                           if (v.fit === "accepts") return <span className="i-ens is-ok"><BadgeCheck size={12} aria-hidden /> {where} <span className="i-ens-note">takes {NET.token.symbol}{v.rank === 1 ? ", first choice" : ` (choice ${v.rank})`}</span></span>;
@@ -528,12 +538,28 @@ export default function SendFlow() {
             {people.length < MAX_RECIPIENTS && <button type="button" className="m-text-btn m-add i-add" onClick={add} disabled={busy}><Plus size={14} aria-hidden /> Add someone</button>}
 
             {!(issue && unfinished) && (
-            <div className={`i-sum${issue ? " is-off" : ""}`} role="status">
-              {issue
-                ? <span>{issue}</span>
-                : <span><Check size={14} strokeWidth={3} aria-hidden /> Adds up: {money(p.totalCents)} to {count(rows.length)}, all in one payment.{p.extraCents.length ? ` ${p.extraCents.length === 1 ? "One person gets" : `${p.extraCents.length} people get`} 1¢ more so it's exact.` : ""}
-                    {fee && <> Plus {feeDollars(feeOn(BigInt(p.totalCents) * CENT, fee))} Weep fee ({feeRate(fee)}) on top: they get 100%.</>}
-                    {fee && provenAccount(agent, fee.recipient) && <> The fee goes to {AGENT_NAME}&apos;s proven account.</>}</span>}
+            <div className={`i-bill${issue ? " is-off" : ""}`} role="status">
+              {issue ? (
+                <p className="i-bill-issue"><TriangleAlert size={14} aria-hidden /> <span>{issue}</span></p>
+              ) : (
+                <>
+                  <dl className="i-bill-lines">
+                    <div><dt>{rows.length === 1 ? `${rows[0].name || "They"} receives` : `${count(rows.length)} receive`}</dt><dd>{money(p.totalCents)}</dd></div>
+                    {fee
+                      ? <div><dt>Weep fee <span className="i-bill-soft">{feeRate(fee)}, on top</span></dt><dd>{feeDollars(feeOn(BigInt(p.totalCents) * CENT, fee))}</dd></div>
+                      : <div><dt>Weep fee <span className="i-bill-soft">on top</span></dt><dd className="i-bill-soft">reading…</dd></div>}
+                    <div className="is-total"><dt>You pay</dt><dd>{fee ? feeDollars(BigInt(p.totalCents) * CENT + feeOn(BigInt(p.totalCents) * CENT, fee)) : money(p.totalCents)}</dd></div>
+                  </dl>
+                  <p className="i-bill-note">
+                    <Check size={13} strokeWidth={2.5} aria-hidden />
+                    <span>
+                      Adds up to the cent. Everyone gets their full amount, in one payment.
+                      {p.extraCents.length ? ` ${p.extraCents.length === 1 ? "One person gets" : `${p.extraCents.length} people get`} 1¢ more so it's exact.` : ""}
+                      {fee && provenAccount(agent, fee.recipient) ? <> The fee goes to {AGENT_NAME}&apos;s proven account.</> : null}
+                    </span>
+                  </p>
+                </>
+              )}
             </div>
             )}
 

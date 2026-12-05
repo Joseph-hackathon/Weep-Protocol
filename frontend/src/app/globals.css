@@ -1305,10 +1305,6 @@ a.e-feed-amount:hover { text-decoration: underline; text-underline-offset: 3px; 
 .i-add { margin-top: calc(-1 * var(--space-2)); }
 
 /* Send · does it add up */
-.i-sum { padding: var(--space-2) var(--space-3); border-radius: var(--radius-3); font-size: 14px; line-height: 20px; color: var(--pay-lime); background: rgba(162, 233, 128, .08); border: 1px solid rgba(162, 233, 128, .22); }
-.i-sum > span { display: flex; align-items: flex-start; gap: var(--space-2); }
-.i-sum svg { flex: none; margin-top: 3px; }
-.i-sum.is-off { color: #fcd34d; background: rgba(252, 211, 77, .07); border-color: rgba(252, 211, 77, .25); }
 .i-questions { padding: var(--space-3); border-radius: var(--radius-3); background: rgba(252, 211, 77, .07); border: 1px solid rgba(252, 211, 77, .25); }
 .i-questions-head { font-size: 12px; font-weight: 600; color: #fcd34d; }
 .i-questions ul { margin: var(--space-2) 0 0; padding-left: var(--space-4); font-size: 14px; line-height: 20px; color: #f5e9c4; }
@@ -1636,3 +1632,293 @@ body:has(.doc) .site-footer { position: relative; }
 .ag-pref { margin: 0; padding-left: 20px; font-size: 14px; line-height: 22px; color: #e4e4e7; }
 .ag-ok { color: #a2e980; }
 .ag-warn { color: #fcd34d; }
+
+/* ── Send · Check it ──────────────────────────────────────────────────────────
+   A calm ledger. One neutral scale, taken from the card's own white at set
+   opacities, so every grey agrees. Lime marks only the action and what is
+   verified. The amounts carry the weight, and the step ends on a short bill:
+   what they receive, the fee, what you pay. */
+.pay-card.is-check {
+  --ink-1: #f5f3fa;
+  --ink-2: rgba(245, 243, 250, .68);
+  --ink-3: rgba(245, 243, 250, .5);
+  --ink-4: rgba(245, 243, 250, .26);
+  --fill-1: rgba(245, 243, 250, .035);
+  --fill-2: rgba(245, 243, 250, .08);
+  --hair: rgba(245, 243, 250, .07);
+  --hair-2: rgba(245, 243, 250, .13);
+  --ring: rgba(162, 233, 128, .5);
+}
+.is-check .pay-to { border-bottom-color: var(--hair); }
+.is-check .pay-status { color: var(--ink-3); }
+.is-check .m-back { border-color: var(--hair-2); color: var(--ink-2); }
+.is-check .m-back:hover { color: var(--ink-1); border-color: var(--ink-4); }
+
+/* Who settles: one quiet line you can open */
+.is-check .i-agent { gap: 6px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--fill-1); border: 1px solid var(--hair); color: var(--ink-3); transition: background-color var(--motion-fast-2) var(--ease-standard), border-color var(--motion-fast-2) var(--ease-standard); }
+.is-check .i-agent b { color: var(--ink-1); font-weight: 500; }
+.is-check .i-agent .is-ok { color: var(--pay-lime); font-weight: 500; }
+.is-check .i-agent .is-quiet { color: var(--ink-3); }
+.is-check .i-agent-go { margin-left: auto; color: var(--ink-4); transition: color var(--motion-fast-2) var(--ease-standard), translate var(--motion-fast-2) var(--ease-standard); }
+.is-check .i-agent:hover, .is-check .i-agent:focus-visible { background: var(--fill-2); border-color: var(--hair-2); outline: 0; }
+.is-check .i-agent:hover b, .is-check .i-agent:focus-visible b { text-decoration: none; }
+.is-check .i-agent:hover .i-agent-go { color: var(--ink-2); translate: 2px -2px; }
+
+/* The total */
+.is-check .i-total { padding: 14px 16px; border-radius: 14px; background: var(--fill-1); border-color: var(--hair); }
+.is-check .i-total:focus-within { border-color: var(--ring); box-shadow: 0 0 0 3px rgba(162, 233, 128, .08); }
+.is-check .i-total-label { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.is-check .i-total-field { color: var(--ink-1); letter-spacing: -.025em; }
+.is-check .i-total-field > span { color: var(--ink-3); font-size: 20px; font-weight: 500; }
+.is-check .i-total-field input::placeholder { color: var(--ink-4); }
+
+/* The people */
+.is-check .i-head { padding-bottom: 10px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); border-bottom-color: var(--hair); }
+.is-check .i-row { padding: 14px 0; row-gap: 10px; }
+.is-check .i-row + .i-row { border-top-color: var(--hair); }
+.is-check .i-avatar { width: 32px; height: 32px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: #cdeebb; background: rgba(162, 233, 128, .12); box-shadow: inset 0 0 0 1px rgba(162, 233, 128, .16); }
+.is-check .i-row:nth-child(3n + 2) .i-avatar { color: #ddd5fe; background: rgba(196, 181, 253, .12); box-shadow: inset 0 0 0 1px rgba(196, 181, 253, .18); }
+.is-check .i-row:nth-child(3n + 3) .i-avatar { color: #c8b6fb; background: rgba(139, 92, 246, .16); box-shadow: inset 0 0 0 1px rgba(139, 92, 246, .24); }
+.is-check .i-row .i-avatar.is-empty { color: var(--ink-3); background: transparent; box-shadow: inset 0 0 0 1px var(--hair-2); }
+.is-check .i-name { color: var(--ink-1); font-size: 15px; letter-spacing: -.01em; }
+.is-check .i-contact { margin-top: 1px; font-size: 13px; color: var(--ink-2); }
+.is-check .i-name, .is-check .i-contact { border-bottom: 1px dashed transparent; }
+.is-check .i-name:hover:not(:focus):not(:disabled), .is-check .i-contact:hover:not(:focus):not(:disabled) { border-bottom-color: var(--ink-4); }
+.is-check .i-name:focus, .is-check .i-contact:focus { border-bottom: 1px solid var(--ring); }
+.is-check .i-name::placeholder, .is-check .i-contact::placeholder, .is-check .i-value::placeholder { color: var(--ink-4); }
+.is-check .i-contact.is-missing { color: #fcd34d; }
+.is-check .i-amount b { font-size: 16px; line-height: 20px; letter-spacing: -.01em; color: var(--ink-1); }
+.is-check .i-amount b.is-empty { color: var(--ink-4); }
+.is-check .i-amount small { margin-top: 2px; color: var(--ink-3); }
+.is-check .m-remove { color: var(--ink-4); transition: color var(--motion-fast-2) var(--ease-standard); }
+.is-check .m-remove:hover { color: #fca5a5; }
+
+/* How each part is set: a quiet segmented control, so a list of ten reads as people, not buttons */
+.is-check .i-modes { padding: 2px; background: transparent; border: 1px solid var(--hair); }
+.is-check .i-mode { height: 26px; min-width: 38px; padding: 0 10px; font-weight: 500; color: var(--ink-3); }
+.is-check .i-mode[aria-checked="true"] { color: var(--ink-1); font-weight: 600; background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--hair-2); }
+.is-check .i-mode:not([aria-checked="true"]):hover { color: var(--ink-1); }
+.is-check .i-value { height: 30px; color: var(--ink-1); background: var(--fill-1); border-color: var(--hair-2); border-radius: 8px; }
+.is-check .i-value:focus { border-color: var(--ring); }
+
+/* ENS: the check is the only colour; the address and the note stay quiet */
+.is-check .i-ens { margin-top: 5px; color: var(--ink-3); }
+.is-check .i-ens.is-ok { color: var(--ink-3); }
+.is-check .i-ens.is-ok > svg { color: var(--pay-lime); }
+.is-check .i-ens a { color: var(--ink-2); text-decoration-color: var(--hair-2); font-variant-numeric: tabular-nums; }
+.is-check .i-ens a:hover { color: var(--ink-1); text-decoration-color: var(--ink-3); }
+.is-check .i-ens-note { color: var(--ink-3); }
+.is-check .i-ens.is-warn, .is-check .i-ens.is-bad { color: #fcd34d; }
+.is-check .i-ens.is-warn .i-ens-note { color: rgba(252, 211, 77, .8); }
+.i-ens-dot { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--ink-3, #8b8598); animation: chip-pulse 1.6s ease-in-out infinite; }
+
+/* Add someone: a calm, full-width place to tap */
+.is-check .i-add { align-self: stretch; justify-content: center; height: 44px; margin-top: 0; border: 1px dashed var(--hair-2); border-radius: 12px; color: var(--ink-2); font-weight: 500; transition: color var(--motion-fast-2) var(--ease-standard), border-color var(--motion-fast-2) var(--ease-standard), background-color var(--motion-fast-2) var(--ease-standard); }
+.is-check .i-add:hover:not(:disabled) { color: var(--ink-1); border-color: var(--ink-4); background: var(--fill-1); }
+
+/* The bill */
+.i-bill { padding: 4px 16px 14px; border-radius: 14px; background: var(--fill-1); border: 1px solid var(--hair); }
+.i-bill-lines { margin: 0; }
+.i-bill-lines > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding: 10px 0; }
+.i-bill-lines dt { font-size: 14px; line-height: 20px; color: var(--ink-2); }
+.i-bill-lines dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--ink-1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.i-bill-lines > .is-total { margin-top: 2px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.i-bill-lines > .is-total dt { font-size: 15px; font-weight: 600; color: var(--ink-1); }
+.i-bill-lines > .is-total dd { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.02em; }
+.i-bill-soft { font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.i-bill-note { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 0; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 12px; line-height: 18px; color: var(--ink-3); }
+.i-bill-note svg { flex: none; margin-top: 3px; color: var(--pay-lime); }
+.i-bill.is-off { padding: 12px 14px; background: rgba(252, 211, 77, .055); border-color: rgba(252, 211, 77, .2); }
+.i-bill-issue { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; color: #fcd34d; }
+.i-bill-issue svg { flex: none; margin-top: 3px; }
+
+/* Before you send: the same calm amber as an issue */
+.is-check .i-questions { background: rgba(252, 211, 77, .055); border-color: rgba(252, 211, 77, .2); border-radius: 14px; }
+
+@media (max-width: 599px) {
+  .is-check .i-total { padding: 12px 14px; }
+  .i-bill { padding: 2px 14px 12px; }
+  .i-bill-lines > .is-total dd { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .i-ens-dot { animation: none; } }
+
+/* The list flows with the page: no scroll area inside a scrolling page */
+.is-check .i-rows { max-height: none; overflow: visible; }
+.is-check .i-head { position: static; background: transparent; }
+/* Phones zoom into any field under 16px when it's tapped; every field there is 16px */
+@media (pointer: coarse) {
+  .is-check .i-name, .is-check .i-contact, .is-check .i-value { font-size: 16px; }
+  .is-check .i-contact { line-height: 22px; }
+  .is-check .i-value { height: 40px; }
+  .is-check .i-mode { height: 32px; min-width: 44px; }
+}
+
+/* ── Every card: the same calm system as "Check it" ───────────────────────────
+   One neutral scale taken from the card's own white, so greys agree on every
+   page. Fields have a clear, even edge and a soft lime ring when in use. Text
+   that used to be lilac or purple-grey reads as plain ink. Lime stays for the
+   action and for what is confirmed. Group colours stay where they mean a group. */
+.pay-card {
+  --ink-1: #f5f3fa;
+  --ink-2: rgba(245, 243, 250, .68);
+  --ink-3: rgba(245, 243, 250, .5);
+  --ink-4: rgba(245, 243, 250, .26);
+  --ink-ph: rgba(245, 243, 250, .38);
+  --fill-1: rgba(245, 243, 250, .035);
+  --fill-2: rgba(245, 243, 250, .08);
+  --hair: rgba(245, 243, 250, .07);
+  --hair-2: rgba(245, 243, 250, .13);
+  --field-line: rgba(245, 243, 250, .14);
+  --field-line-hover: rgba(245, 243, 250, .24);
+  --ring: rgba(162, 233, 128, .5);
+  --ring-glow: 0 0 0 3px rgba(162, 233, 128, .1);
+}
+
+/* Header */
+.pay-card .pay-to { border-bottom-color: var(--hair); }
+.pay-card .pay-status { color: var(--ink-3); }
+.pay-card .m-back { border-color: var(--hair-2); color: var(--ink-2); }
+.pay-card .m-back:hover { color: var(--ink-1); border-color: var(--ink-4); }
+
+/* Fields: one look everywhere — an even edge, a lighter edge on hover, a soft ring in use */
+.pay-card .m-composer,
+.pay-card .t-input,
+.pay-card .q-name,
+.pay-card .i-field-input,
+.pay-card .ag-search input {
+  background: var(--fill-1);
+  border-color: var(--field-line);
+}
+.pay-card .m-composer:hover:not(:focus-within),
+.pay-card .t-input:hover:not(:focus),
+.pay-card .q-name:hover:not(:focus-within),
+.pay-card .i-field-input:hover:not(:focus),
+.pay-card .ag-search input:hover:not(:focus) { border-color: var(--field-line-hover); }
+.pay-card .m-composer:focus-within,
+.pay-card .t-input:focus,
+.pay-card .q-name:focus-within,
+.pay-card .i-field-input:focus,
+.pay-card .ag-search input:focus { border-color: var(--ring); box-shadow: var(--ring-glow); outline: 0; }
+.pay-card .m-input { color: var(--ink-1); }
+.pay-card .m-input::placeholder,
+.pay-card .t-input::placeholder,
+.pay-card .q-name input::placeholder,
+.pay-card .i-field-input::placeholder,
+.pay-card .ag-search input::placeholder { color: var(--ink-ph); }
+.pay-card .q-name { height: 44px; border-radius: 12px; }
+.pay-card .q-name span { color: var(--ink-3); }
+.pay-card .i-field-label { color: var(--ink-2); }
+.pay-card .ag-search input { border: 1px solid var(--field-line); }
+
+/* Quiet text: one muted tone, not lilac or purple-grey */
+.pay-card .m-quiet,
+.pay-card .m-cre,
+.pay-card .e-calm,
+.pay-card .e-photo-when,
+.pay-card .e-feed-when,
+.pay-card .m-person-email,
+.pay-card .m-line-detail,
+.pay-card .pay-legend-label,
+.pay-card .pay-route-head,
+.pay-card .pay-done-label,
+.pay-card .i-section,
+.pay-card .i-received-when,
+.pay-card .m-payout-label,
+.pay-card .ag-sub,
+.pay-card .ag-addr { color: var(--ink-3); }
+.pay-card .m-cre:hover { color: var(--ink-1); }
+.pay-card .e-line,
+.pay-card .m-note,
+.pay-card .t-hint,
+.pay-card .pay-done-sub,
+.pay-card .pay-details-inner p,
+.pay-card .pay-receipt dt,
+.pay-card .i-received-from { color: var(--ink-2); }
+.pay-card .m-text-btn { color: var(--ink-2); }
+.pay-card .m-text-btn:hover:not(:disabled) { color: var(--ink-1); }
+.pay-card .m-line.is-idle .m-line-title, .pay-card .m-line.is-blocked .m-line-title { color: var(--ink-3); }
+.pay-card .m-line-dot { border-color: var(--hair-2); }
+.pay-card .pay-route-rule { color: var(--ink-2); }
+
+/* Panels inside a card: the same quiet well */
+.pay-card .pay-route,
+.pay-card .pay-details-inner,
+.pay-card .m-payout,
+.pay-card .pay-done-split li,
+.pay-card .i-empty { background: var(--fill-1); border-color: var(--hair); }
+.pay-card .i-empty { border-color: var(--hair-2); color: var(--ink-3); }
+
+/* Lists: hairlines that agree */
+.pay-card .m-person + .m-person,
+.pay-card .m-line + .m-line,
+.pay-card .m-wallets li + li,
+.pay-card .e-feed li + li,
+.pay-card .i-proof li + li,
+.pay-card .i-received li + li,
+.pay-card .pay-receipt > div + div { border-top-color: var(--hair); }
+
+/* Merchant team: group colours kept, softened so a long team reads as people */
+.pay-card .m-person { padding: 12px 0; }
+.pay-card .m-person-name { font-size: 15px; color: var(--ink-1); letter-spacing: -.01em; }
+.pay-card .m-avatar-floor { color: #cdeebb; background: rgba(162, 233, 128, .12); box-shadow: inset 0 0 0 1px rgba(162, 233, 128, .16); }
+.pay-card .m-avatar-kitchen { color: #c8b6fb; background: rgba(139, 92, 246, .16); box-shadow: inset 0 0 0 1px rgba(139, 92, 246, .24); }
+.pay-card .m-avatar-bar { color: #ddd5fe; background: rgba(196, 181, 253, .12); box-shadow: inset 0 0 0 1px rgba(196, 181, 253, .18); }
+.pay-card .m-role { height: 30px; font-weight: 500; }
+.pay-card .m-role-floor { border-color: rgba(162, 233, 128, .28); }
+.pay-card .m-role-kitchen { border-color: rgba(139, 92, 246, .38); }
+.pay-card .m-role-bar { color: #ddd5fe; border-color: rgba(196, 181, 253, .28); }
+.pay-card .m-role:hover { background: var(--fill-2); }
+.pay-card .m-stepper { gap: 4px; }
+.pay-card .m-stepper button { width: 28px; height: 28px; color: var(--ink-2); background: var(--fill-2); }
+.pay-card .m-stepper button:hover { color: var(--ink-1); background: var(--hair-2); }
+.pay-card .m-stepper output { color: var(--ink-1); }
+.pay-card .m-remove { color: var(--ink-4); }
+.pay-card .m-remove:hover { color: #fca5a5; }
+.pay-card .m-wallet { color: var(--ink-2); }
+.pay-card .m-wallet:hover { color: var(--ink-1); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Amount chips (tips): quiet until chosen; the chosen one is the action */
+.pay-card .pay-chip { color: var(--ink-2); background: var(--fill-1); border-color: var(--hair-2); }
+.pay-card .pay-chip:hover:not(:disabled) { color: var(--ink-1); border-color: var(--field-line-hover); }
+.pay-card .pay-details-btn { color: var(--ink-2); border-color: var(--hair-2); }
+.pay-card .pay-details-btn:hover, .pay-card .pay-details-btn[aria-expanded="true"] { color: var(--ink-1); border-color: var(--ink-4); }
+
+/* Receipts: the check and the money in are lime; addresses stay quiet */
+.pay-card .pay-receipt a { color: var(--ink-2); }
+.pay-card .pay-receipt a:hover { color: var(--ink-1); }
+.pay-card .i-proof-wallet { color: var(--ink-3); }
+.pay-card .i-proof-amount { color: var(--ink-1); }
+
+/* Funding through Uniswap: a neutral panel like the bill, not a violet box */
+.pay-card .i-fund { background: var(--fill-1); border-color: var(--hair-2); border-radius: 14px; padding: 14px 16px; }
+.pay-card .i-fund-head { color: var(--ink-1); }
+.pay-card .i-fund-text { color: var(--ink-2); }
+.pay-card .i-fund-quote dt, .pay-card .i-fund-from, .pay-card .i-fund-ttl { color: var(--ink-3); }
+.pay-card .i-fund-quote dd { color: var(--ink-1); }
+.pay-card .i-fund-from select { background: var(--fill-1); border-color: var(--field-line); height: 44px; border-radius: 12px; }
+
+/* Phones: every field at 16px (no zoom on tap) and every control at least 44px to the touch */
+@media (pointer: coarse) {
+  .pay-card .m-stepper button { width: 32px; height: 32px; }
+  .pay-card .m-role { height: 34px; }
+  .pay-card .m-remove { width: 32px; height: 32px; }
+}
+/* States the shared field and chip looks must never hide */
+.pay-card .t-input.is-bad { border-color: rgba(252, 165, 165, .6); }
+.pay-card .pay-chip[aria-pressed="true"] { color: var(--pay-ink); background: var(--pay-lime); border-color: var(--pay-lime); }
+/* Check it: each row reads top-down from the name; the name leads, the contact follows */
+.is-check .i-row { align-items: start; }
+.is-check .i-row > .i-avatar { margin-top: 2px; }
+.is-check .i-row > .i-amount { padding-top: 1px; }
+.is-check .i-row > .m-remove { margin-top: 6px; }
+.is-check .i-row > .i-rule { margin-top: 2px; }
+@media (pointer: coarse) {
+  .is-check .i-name { font-size: 17px; line-height: 22px; }
+  .is-check .i-contact { color: var(--ink-3); }
+  .is-check .i-row > .i-amount b { font-size: 17px; line-height: 22px; }
+}
+.pay-card .ag-addr a, .pay-card .ag-sub a, .pay-card .ag-list a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--hair-2); text-underline-offset: 3px; }
+.pay-card .ag-addr a:hover, .pay-card .ag-sub a:hover, .pay-card .ag-list a:hover { color: var(--ink-1); text-decoration-color: var(--ink-3); }
+.pay-card .ag-block { border-top-color: var(--hair); }
+.pay-card .ag-key { color: var(--ink-3); }
+.pay-card .ag-context { background: var(--fill-1); border: 1px solid var(--hair); color: var(--ink-2); }
