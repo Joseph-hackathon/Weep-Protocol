@@ -16,6 +16,27 @@ const ROUTER_VERSION = "2.1.2";
 const allowed = (t: unknown) => typeof t === "string" && FUND_TOKENS.some((f) => f.address.toLowerCase() === t.toLowerCase());
 const isAddr = (a: unknown) => typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a);
 const isAmount = (a: unknown) => typeof a === "string" && /^[1-9][0-9]{0,40}$/.test(a);
+/** A payout is at most 100 people; this caps one quote at 1,000,000 of the payout token, far above any real payout. */
+const MAX_OUT = BigInt(1_000_000) * BigInt(10) ** BigInt(NET.token.decimals);
+const MAX_BODY = 32_000; // a swap request carries the quote back; nothing legitimate comes close
+
+/**
+ * The key is Weep's, so the route answers Weep's own pages only (same-origin requests), and each visitor gets a few
+ * requests a minute. Per server instance, which is enough to stop another site or a script from spending the key.
+ */
+const WINDOW_MS = 60_000, LIMIT = 30;
+const hits = new Map<string, { n: number; t: number }>();
+function limited(ip: string) {
+  const now = Date.now(), h = hits.get(ip);
+  if (!h || now - h.t > WINDOW_MS) { hits.set(ip, { n: 1, t: now }); if (hits.size > 5000) hits.clear(); return false; }
+  h.n += 1;
+  return h.n > LIMIT;
+}
+function sameOrigin(req: Request) {
+  const origin = req.headers.get("origin"), host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  if (!origin || !host) return false;
+  try { return new URL(origin).host === host; } catch { return false; }
+}
 
 async function uniswap(path: string, body: unknown, key: string) {
   const res = await fetch(`${API}${path}`, {
@@ -26,8 +47,10 @@ async function uniswap(path: string, body: unknown, key: string) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error("fund", path, res.status, data);
-    return NextResponse.json({ error: data?.errorCode ?? data?.error ?? "failed", message: data?.detail ?? data?.message }, { status: res.status >= 500 ? 502 : 422 });
+    console.error("fund", path, res.status, data?.errorCode ?? data?.error);
+    // Only Uniswap's error code goes back; the page turns known codes into plain words
+    const code = typeof data?.errorCode === "string" ? data.errorCode : "failed";
+    return NextResponse.json({ error: code }, { status: res.status >= 500 ? 502 : 422 });
   }
   return NextResponse.json(data);
 }
@@ -35,7 +58,13 @@ async function uniswap(path: string, body: unknown, key: string) {
 export async function POST(req: Request) {
   const key = process.env.UNISWAP_API_KEY;
   if (!key || !NET.uniswap) return NextResponse.json({ error: "not-configured" }, { status: 503 });
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+  if (limited(ip)) return NextResponse.json({ error: "rate-limited" }, { status: 429 });
+  const raw = await req.text().catch(() => "");
+  if (raw.length > MAX_BODY) return NextResponse.json({ error: "not-allowed" }, { status: 413 });
+  let body: Record<string, unknown> = {};
+  try { body = JSON.parse(raw) as Record<string, unknown>; } catch { return NextResponse.json({ error: "not-allowed" }, { status: 400 }); }
   const chainId = NET.chain.id;
 
   if (body.step === "approval") {
@@ -44,7 +73,7 @@ export async function POST(req: Request) {
   }
 
   if (body.step === "quote") {
-    if (!isAddr(body.swapper) || !allowed(body.tokenIn) || !isAmount(body.amount)) return NextResponse.json({ error: "not-allowed" }, { status: 400 });
+    if (!isAddr(body.swapper) || !allowed(body.tokenIn) || !isAmount(body.amount) || BigInt(body.amount as string) > MAX_OUT) return NextResponse.json({ error: "not-allowed" }, { status: 400 });
     return uniswap("/quote", {
       type: "EXACT_OUTPUT",
       amount: body.amount,
@@ -65,8 +94,8 @@ export async function POST(req: Request) {
     const quote = body.quote as Record<string, unknown> | undefined;
     const out = (quote?.output as { token?: string } | undefined)?.token;
     if (!quote || Number(quote.chainId) !== chainId || typeof out !== "string" || out.toLowerCase() !== NET.token.address.toLowerCase())
-      return NextResponse.json({ error: "not-allowed", message: "That quote isn't for this payout token." }, { status: 400 });
-    const signed = body.signature && body.permitData;
+      return NextResponse.json({ error: "not-allowed" }, { status: 400 });
+    const signed = typeof body.signature === "string" && /^0x[0-9a-fA-F]{130,}$/.test(body.signature) && body.permitData && typeof body.permitData === "object";
     return uniswap("/swap", { quote, ...(signed ? { signature: body.signature, permitData: body.permitData } : {}), refreshGasPrice: true, simulateTransaction: true }, key);
   }
 

@@ -8,6 +8,7 @@ import { useLoginWithEmail, useLoginWithPasskey, useSignupWithPasskey } from "@p
 import { NETWORK_CHAIN, connectDirect, useDirectWallets, type WalletInfo } from "./wallet-store";
 import { readLastMethod, saveLastMethod, type LastMethod } from "./last-method";
 import { NET } from "./network";
+import { friendly } from "./errors";
 
 type View = "start" | "code" | "wallet" | "passkey";
 
@@ -166,7 +167,7 @@ export default function ConnectModal({ open, onClose, onAllWallets }: Props) {
       saveLastMethod({ type: "wallet", rdns: w.rdns, name: w.name });
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendly(e, "Couldn't sign you in. Try again."));
     }
     setBusy(false);
   };

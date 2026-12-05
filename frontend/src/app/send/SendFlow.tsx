@@ -9,11 +9,12 @@ import { requestConnect, useWallet } from "../wallet-bridge";
 import { AUSD, CENT, DECIMALS, EXPLORER, FAUCET, approveData, ausdAllowance, ausdBalance, feeDollars, feeOn, feeRate, mintData, monBalance, readFee, settlementToken, tokenBalance, transfersIn, waitForReceipt, type Fee, type Moved } from "../chain";
 import { NET } from "../network";
 import { AGENT_NAME, describeAsset, isEnsName, provenAccount, readAgent, resolveRecipient, type AgentProfile, type Recipient } from "../ens";
-import { FUND_TOKENS, NATIVE, QUOTE_TTL_MS, buildSwap, checkApproval, getQuote, type FundQuote, type FundToken } from "../uniswap";
+import { FUND_TOKENS, NATIVE, QUOTE_TTL_MS, UNIVERSAL_ROUTER, buildSwap, checkApproval, getQuote, isPermit2Approval, type FundQuote, type FundToken } from "../uniswap";
 import { ENOUGH, ensureGas } from "../gas";
 import { MAX_RECIPIENTS, PAY, payData } from "../pay";
 import { plan, sharesOf, type Mode, type Row } from "../allocate";
 import { sendMessage } from "../send-message";
+import { friendly } from "../errors";
 
 /**
  * Send (the individual's twin of the Merchant Portal): say who gets what in plain words, check the exact
@@ -273,7 +274,7 @@ export default function SendFlow() {
       try { navigator.vibrate?.([12, 60, 12]); } catch {}
     } catch (e) {
       setPhase("idle");
-      setMessage(rejected(e) ? "Cancelled. Nothing was sent." : (e as Error)?.message || "Something went wrong. Nothing was sent.");
+      setMessage(rejected(e) ? "Cancelled. Nothing was sent." : friendly(e, "Something went wrong. Nothing was sent."));
     }
   };
 
@@ -321,7 +322,7 @@ export default function SendFlow() {
       setNow(Date.now());
       setFund({ key: payKey, need, short, quote, error: null, lack });
     } catch (e) {
-      setFund({ key: payKey, need, short, quote: null, error: (e as Error).message });
+      setFund({ key: payKey, need, short, quote: null, error: friendly(e, "Uniswap couldn't quote this just now. Try again.") });
     } finally {
       setPhase("idle");
     }
@@ -349,6 +350,7 @@ export default function SendFlow() {
         const max = q.quote.input?.maximumAmount ?? q.quote.input?.amount ?? "0";
         const { approval } = await checkApproval(address, fundFrom.address, max);
         if (approval) {
+          if (!isPermit2Approval(approval, fundFrom.address)) throw new Error("Uniswap returned an approval Weep can't verify. Nothing was approved.");
           setPhase("approve");
           const h = await wallet.send({ to: approval.to, data: approval.data });
           if (!(await waitForReceipt(h))) throw new Error("The Permit2 approval didn't go through. Nothing was swapped.");
@@ -363,6 +365,9 @@ export default function SendFlow() {
       }
       const swap = !q.permitData && q.swapTransaction ? q.swapTransaction : (await buildSwap(q.quote, q.permitData, signature)).swap;
       if (!swap?.data || swap.data === "0x" || Number(swap.chainId ?? NET.chain.id) !== NET.chain.id) throw new Error("Uniswap returned a transaction Weep can't use. Nothing was swapped.");
+      // The swap may only go to Uniswap's router, and only carries ETH when ETH is what's being swapped
+      if (swap.to.toLowerCase() !== UNIVERSAL_ROUTER.toLowerCase() || (fundFrom.address !== NATIVE && BigInt(swap.value || "0") > BigInt(0)))
+        throw new Error("Uniswap returned a swap Weep can't verify. Nothing was swapped.");
       setPhase("swapping");
       const h = await wallet.send({ to: swap.to, data: swap.data, value: swap.value ? BigInt(swap.value) : undefined });
       if (!(await waitForReceipt(h))) throw new Error("The swap didn't go through. Nothing was paid.");
@@ -374,7 +379,7 @@ export default function SendFlow() {
       await send();
     } catch (e) {
       setPhase("idle");
-      setMessage(rejected(e) ? "Cancelled. Nothing was paid." : (e as Error)?.message || "The swap didn't complete. Nothing was paid.");
+      setMessage(rejected(e) ? "Cancelled. Nothing was paid." : friendly(e, "The swap didn't complete. Nothing was paid."));
     }
   };
 
