@@ -1,7 +1,7 @@
 "use client";
 
 import { PrivyProvider } from "@privy-io/react-auth";
-import { monadTestnet } from "viem/chains";
+import { CHAIN } from "./network";
 
 /*
  * Privy only. It wraps the account dock (AccountArea), not the page, so no page waits for wallet code
@@ -15,8 +15,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       config={{
         // Weep's own sign-in window: email code, a passkey, or a wallet.
         loginMethods: ["email", "passkey", "wallet"],
-        defaultChain: monadTestnet,
-        supportedChains: [monadTestnet],
+        defaultChain: CHAIN,
+        supportedChains: [CHAIN],
         appearance: {
           theme: "#0d0a18",
           accentColor: "#a996ff",

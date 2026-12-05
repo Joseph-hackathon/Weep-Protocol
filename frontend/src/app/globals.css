@@ -1313,6 +1313,35 @@ a.e-feed-amount:hover { text-decoration: underline; text-underline-offset: 3px; 
 .i-questions ul { margin: var(--space-2) 0 0; padding-left: var(--space-4); font-size: 14px; line-height: 20px; color: #f5e9c4; }
 .i-questions .m-text-btn { height: 32px; margin-top: var(--space-1); padding: 0; color: #fcd34d; }
 .m-warn a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+/* Resolve: an ENS name under each recipient, the settlement agent above the list */
+.i-ens { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: 12px; line-height: 16px; color: #a1a1aa; }
+.i-ens svg { flex: none; }
+.i-ens a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(255,255,255,.25); }
+.i-ens.is-ok { color: var(--pay-lime); }
+.i-ens.is-warn, .i-ens.is-bad { color: #fcd34d; }
+.i-ens.is-wait { color: #71717a; }
+.i-ens-ok { height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(252, 211, 77, .4); background: transparent; color: #fcd34d; font: 600 12px/1 inherit; cursor: pointer; }
+.i-ens-ok:hover, .i-ens-ok:focus-visible { background: rgba(252, 211, 77, .1); outline: 0; }
+.i-agent { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: calc(var(--space-2) * -1) 0 var(--space-3); font-size: 13px; line-height: 18px; color: #a1a1aa; text-decoration: none; }
+.i-agent b { color: #fff; font-weight: 600; }
+.i-agent span { display: inline-flex; align-items: center; gap: 4px; }
+.i-agent .is-ok { color: var(--pay-lime); }
+.i-agent:hover b, .i-agent:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
+/* Fund: the Uniswap quote the payer reviews before the swap */
+.i-fund { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); padding: var(--space-3); border-radius: var(--radius-3); background: rgba(169, 150, 255, .07); border: 1px solid rgba(169, 150, 255, .28); }
+.i-fund-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #c9bdff; }
+.i-fund-text { font-size: 14px; line-height: 20px; color: #e4e4e7; }
+.i-fund-from { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; color: #a1a1aa; }
+.i-fund-from select { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: #14111f; color: #fff; font: inherit; font-size: 16px; }
+.i-fund-quote { display: grid; gap: 6px; margin: 0; font-size: 14px; line-height: 20px; }
+.i-fund-quote div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.i-fund-quote dt { color: #a1a1aa; }
+.i-fund-quote dd { margin: 0; color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+.i-fund-quote small { display: block; color: #a1a1aa; font-size: 12px; }
+.i-fund-route { max-width: 60%; overflow-wrap: anywhere; font-size: 12px; color: #d4d4d8 !important; }
+.i-fund-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.i-fund-actions .btn-connect { min-height: 44px; }
+.i-proof-ens { display: block; font-size: 12px; color: var(--pay-lime); font-weight: 500; }
 
 /* Send · the receipt: each transfer, from the transaction itself */
 .i-proof { width: 100%; display: flex; flex-direction: column; margin: 0; padding: 0 var(--space-2) 0 0; list-style: none; max-height: 260px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; text-align: left; }
@@ -1573,3 +1602,28 @@ body:has(.doc) .site-footer { position: relative; }
 
 /* No grid behind the chooser ("Where would you like to go?"), on any screen. */
 .chooser-floor { display: none; }
+
+/* The settlement agent page (/agent): an ENS identity, read live */
+.ag { gap: var(--space-3); }
+.ag-search { display: flex; gap: var(--space-2); }
+.ag-search input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #fff; font: inherit; font-size: 16px; }
+.ag-search input:focus { outline: 2px solid rgba(162, 233, 128, .6); outline-offset: 1px; }
+.ag-search button { width: 44px; height: 44px; border-radius: 12px; border: 0; background: #a2e980; color: #0a0a0a; display: grid; place-items: center; cursor: pointer; }
+.ag-name { margin: var(--space-2) 0 0; font-size: 26px; line-height: 1.15; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
+.ag-addr { font-size: 13px; color: #a1a1aa; }
+.ag-addr a, .ag-list a, .ag-sub a { color: #a2e980; text-decoration: none; display: inline-flex; align-items: center; gap: 2px; overflow-wrap: anywhere; }
+.ag-block { display: flex; flex-direction: column; gap: 8px; padding-top: var(--space-3); border-top: 1px solid rgba(255,255,255,.08); }
+.ag-block h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0; font-size: 15px; font-weight: 600; color: #fff; }
+.ag-block h2 small { font-size: 12px; font-weight: 500; color: #71717a; }
+.ag-context { margin: 0; max-height: 260px; overflow: auto; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.04); font: 13px/1.55 var(--font-geist-mono), ui-monospace, monospace; color: #e4e4e7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ag-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ag-list li > span:first-child { min-width: 34px; color: #a1a1aa; text-transform: lowercase; }
+.ag-list em { font-style: normal; color: #a1a1aa; }
+.ag-line { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px; color: #e4e4e7; }
+.ag-line svg { flex: none; margin-top: 3px; }
+.ag-sub { font-size: 13px; color: #a1a1aa; }
+.ag-key { font: 11px/1.5 var(--font-geist-mono), ui-monospace, monospace; color: #71717a; overflow-wrap: anywhere; }
+.ag-pref { margin: 0; padding-left: 20px; font-size: 14px; line-height: 22px; color: #e4e4e7; }
+.ag-ok { color: #a2e980; }
+.ag-warn { color: #fcd34d; }

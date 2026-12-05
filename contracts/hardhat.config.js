@@ -12,6 +12,12 @@ const config = {
       url: "https://testnet-rpc.monad.xyz",
       chainId: 10143,
       accounts: [PRIVATE_KEY]
+    },
+    // Ethereum Sepolia: the ENS + Uniswap settlement build (scripts/deploy-sepolia.js, scripts/ens-agent.js)
+    sepolia: {
+      url: process.env.SEPOLIA_RPC || "https://ethereum-sepolia-rpc.publicnode.com",
+      chainId: 11155111,
+      accounts: [PRIVATE_KEY]
     }
   },
   // Verified source on MonadVision (Sourcify; no API key needed): npx hardhat verify --network monadTestnet <address> [constructor args]

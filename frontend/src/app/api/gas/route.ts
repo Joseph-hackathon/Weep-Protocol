@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { PrivyClient } from "@privy-io/server-auth";
 import { createPublicClient, createWalletClient, http, isAddress, parseEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { monadTestnet } from "viem/chains";
+import { CHAIN, NET } from "../../network";
 
 /**
  * Covers the network fee for people who signed in with email, so a first payment needs nothing but an email.
@@ -17,8 +17,8 @@ const ENOUGH = parseEther("0.05");
 const RESERVE = parseEther("1");
 const MAX_NONCE = 20;
 
-const rpc = http(process.env.NEXT_PUBLIC_MONAD_RPC || undefined);
-const chain = createPublicClient({ chain: monadTestnet, transport: rpc });
+const rpc = http(NET.rpc);
+const chain = createPublicClient({ chain: CHAIN, transport: rpc });
 
 export async function POST(req: Request) {
   const secret = process.env.PRIVY_APP_SECRET;
@@ -50,8 +50,8 @@ export async function POST(req: Request) {
   const sponsor = privateKeyToAccount((key.startsWith("0x") ? key : `0x${key}`) as `0x${string}`);
   if ((await chain.getBalance({ address: sponsor.address })) < RESERVE + TOP_UP) return NextResponse.json({ error: "empty" }, { status: 503 });
   try {
-    const wallet = createWalletClient({ account: sponsor, chain: monadTestnet, transport: rpc });
-    const hash = await wallet.sendTransaction({ to: address as `0x${string}`, value: TOP_UP });
+    const wallet = createWalletClient({ account: sponsor, chain: CHAIN, transport: rpc });
+    const hash = await wallet.sendTransaction({ chain: CHAIN, to: address as `0x${string}`, value: TOP_UP });
     return NextResponse.json({ covered: true, hash });
   } catch (e) {
     console.error("gas", e);

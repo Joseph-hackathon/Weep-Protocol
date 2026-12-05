@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Fingerprint, Loader2, Mail, Search, X } from "lucide-react";
 import { useLoginWithEmail, useLoginWithPasskey, useSignupWithPasskey } from "@privy-io/react-auth";
-import { MONAD_CHAIN, connectDirect, useDirectWallets, type WalletInfo } from "./wallet-store";
+import { NETWORK_CHAIN, connectDirect, useDirectWallets, type WalletInfo } from "./wallet-store";
 import { readLastMethod, saveLastMethod, type LastMethod } from "./last-method";
 
 type View = "start" | "code" | "wallet" | "passkey";
@@ -161,7 +161,7 @@ export default function ConnectModal({ open, onClose, onAllWallets }: Props) {
   const pickWallet = async (w: WalletInfo) => {
     setPickedWallet(w); setView("wallet"); setError(null); setBusy(true);
     try {
-      await connectDirect(w.rdns, MONAD_CHAIN);
+      await connectDirect(w.rdns, NETWORK_CHAIN);
       saveLastMethod({ type: "wallet", rdns: w.rdns, name: w.name });
       onClose();
     } catch (e) {

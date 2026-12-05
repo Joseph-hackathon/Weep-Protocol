@@ -4,9 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUp, ArrowUpRight, Check, ChevronLeft, Plus, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, BadgeCheck, Check, ChevronLeft, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { requestConnect, useWallet } from "../wallet-bridge";
-import { AUSD, EXPLORER, FAUCET, approveData, ausdAllowance, ausdBalance, feeDollars, feeOn, feeRate, mintData, readFee, transfersIn, waitForReceipt, type Fee, type Moved } from "../chain";
+import { AUSD, CENT, DECIMALS, EXPLORER, FAUCET, approveData, ausdAllowance, ausdBalance, feeDollars, feeOn, feeRate, mintData, readFee, transfersIn, waitForReceipt, type Fee, type Moved } from "../chain";
+import { NET } from "../network";
+import { AGENT_NAME, describeAsset, isEnsName, provenAccount, readAgent, resolveRecipient, type AgentProfile, type Recipient } from "../ens";
+import { FUND_TOKENS, NATIVE, QUOTE_TTL_MS, buildSwap, checkApproval, getQuote, type FundQuote } from "../uniswap";
 import { ensureGas } from "../gas";
 import { MAX_RECIPIENTS, PAY, payData } from "../pay";
 import { plan, sharesOf, type Mode, type Row } from "../allocate";
@@ -19,19 +22,33 @@ import { sendMessage } from "../send-message";
  *   2 Check it — every person, their exact amount and share, worked out by plain arithmetic (allocate.ts);
  *                anything unclear is asked, nothing is sent until it adds up
  *   3 Send     — one confirmation pays everyone at once through WeepPay; it lands in full or not at all
- *   4 Receipt  — what each person actually received, read from the transaction on Monad
- * People can be reached by email (they open it by signing in with that email) or by wallet address.
+ *   4 Receipt  — what each person actually received, read from the transaction on-chain
+ * People can be reached by email (they open it by signing in with that email), by wallet address, or (on Sepolia)
+ * by ENS name. One settlement, step by step:
+ *   Resolve  — ENS names resolve live to their wallets, and each name's payment preference (ENSIP-31) is checked
+ *              against this payout's token and chain; a name that prefers something else needs the sender's OK
+ *   Fund     — short of the payout token? Uniswap quotes the exact shortfall from an asset the payer holds; the payer
+ *              signs the swap, and the payout unlocks only once the swapped balance is confirmed
+ *   Allocate, Approve, Settle — exact cents, the sender's approval, one WeepPay transaction
+ *   Receipt  — names, the funding swap and the payout, together
  */
 type Stage = "say" | "check" | "done";
-type Phase = "idle" | "signin" | "gas" | "lookup" | "minting" | "approve" | "confirm" | "sending" | "pending";
+type Phase = "idle" | "signin" | "gas" | "lookup" | "resolving" | "minting" | "quoting" | "permit" | "swapping" | "approve" | "confirm" | "sending" | "pending";
 type Person = Row & { key: number };
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const FACES = ["/hero/barista.jpg", "/hero/chefs.jpg", "/hero/bartender.jpg"];
-const ONE = BigInt(10) ** BigInt(18);
-const CENT = BigInt(10) ** BigInt(16);
+const ONE = BigInt(10) ** BigInt(DECIMALS);
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 const isWallet = (s: string) => /^0x[0-9a-fA-F]{40}$/.test(s.trim());
+const isName = (s: string) => NET.ens && isEnsName(s);
+const reachable = (s: string) => isEmail(s) || isWallet(s) || isName(s);
+/** An amount in a token's base units, for people: "0.0123 ETH". */
+const tokenAmount = (units: string | undefined, decimals: number, symbol: string) => {
+  if (!units) return `— ${symbol}`;
+  const n = Number(BigInt(units)) / 10 ** decimals;
+  return `${n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 6 : 4 })} ${symbol}`;
+};
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const cash = (u: bigint) => money(Number((u * BigInt(100)) / ONE));
@@ -71,12 +88,22 @@ export default function SendFlow() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [resolved, setResolved] = useState<Record<string, string>>({}); // email → wallet
-  const [receipt, setReceipt] = useState<{ hash: string; totalCents: number; lines: { name: string; wallet: string; cents: number }[]; moved: Moved[] } | null>(null);
+  const [receipt, setReceipt] = useState<{ hash: string; totalCents: number; lines: { name: string; ens?: string | null; wallet: string; cents: number }[]; moved: Moved[]; swap?: string | null } | null>(null);
   const [pendingHash, setPendingHash] = useState<string | null>(null);
   // Weep's fee on payments, read from WeepPay: shown before signing, paid on top, so everyone gets 100%
   const [fee, setFee] = useState<Fee | null>(null);
   useEffect(() => { readFee(PAY).then(setFee).catch(() => {}); }, []);
   const [editing, setEditing] = useState<number | null>(null); // the contact being typed in shows in full
+  // Resolve: each ENS name being paid, read live (its wallet and its ENSIP-31 payment preference)
+  const [names, setNames] = useState<Record<string, Recipient | "loading" | "failed">>({});
+  const [preferenceOk, setPreferenceOk] = useState<Record<string, boolean>>({});
+  // Who settles: the agent's own ENS identity (ENSIP-25/26/28), read once
+  const [agent, setAgent] = useState<AgentProfile | null>(null);
+  useEffect(() => { if (NET.ens && AGENT_NAME) readAgent(AGENT_NAME).then(setAgent).catch(() => {}); }, []);
+  // Fund: a payer short of the payout token swaps for exactly the shortfall through Uniswap
+  const [fundFrom, setFundFrom] = useState(FUND_TOKENS[0]);
+  const [fundState, setFund] = useState<{ key: string; need: bigint; short: bigint; quote: FundQuote | null; error: string | null } | null>(null);
+  const [swapHash, setSwapHash] = useState<string | null>(null);
   const totalRef = useRef<HTMLInputElement>(null);
 
   // Someone's own link (/send?to=…&name=…) opens straight on paying them.
@@ -94,16 +121,45 @@ export default function SendFlow() {
   }, []);
 
   const rows = useMemo(() => people.map(({ name, contact, mode, value }) => ({ name: name.trim(), contact: contact.trim(), mode, value })), [people]);
+  const ensNames = useMemo(() => [...new Set(rows.map((r) => r.contact.toLowerCase()).filter(isName))], [rows]);
+  useEffect(() => {
+    const todo = ensNames.filter((n) => !names[n]);
+    if (!todo.length) return;
+    const t = setTimeout(() => {
+      setNames((m) => ({ ...m, ...Object.fromEntries(todo.map((n) => [n, "loading" as const])) }));
+      for (const n of todo) resolveRecipient(n).then((r) => setNames((m) => ({ ...m, [n]: r }))).catch(() => setNames((m) => ({ ...m, [n]: "failed" })));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [ensNames, names]);
+  /** A resolved ENS recipient, or null while it's still resolving or didn't resolve. */
+  const recipientOf = (contact: string) => { const v = names[contact.toLowerCase()]; return v && typeof v === "object" ? v : null; };
+  const nameIssue = (() => {
+    for (const r of rows) {
+      if (!isName(r.contact)) continue;
+      const v = names[r.contact.toLowerCase()];
+      if (!v || v === "loading") return { kind: "wait" as const, text: "Resolving ENS names…" };
+      if (v === "failed" || !v.address) return { kind: "bad" as const, text: `${r.contact.toLowerCase()} doesn't point to a wallet on ${NET.name}.` };
+    }
+    const off = rows.map((r) => recipientOf(r.contact)).find((v) => v && v.fit === "prefers-other" && !preferenceOk[v.name]);
+    if (off) return { kind: "pref" as const, text: `${off.name} prefers ${off.preference?.[0] ? describeAsset(off.preference[0]) : "another asset"}. Confirm next to their name to pay in ${NET.token.symbol} on ${NET.name}.` };
+    return null;
+  })();
+  /** The wallet each row pays: from the email lookup, the ENS name, or the address typed in. */
+  const walletOf = (contact: string, emails: Record<string, string>) =>
+    isEmail(contact) ? emails[contact.toLowerCase()] : isName(contact) ? recipientOf(contact)?.address ?? "" : contact;
   const totalNum = total.trim() ? Number(total.replace(/[$,\s]/g, "")) : null;
   const p = useMemo(() => plan(totalNum !== null && Number.isFinite(totalNum) ? totalNum : null, rows), [rows, totalNum]);
+  // A quote is for one exact payment: change the payment and it no longer applies
+  const payKey = `${p.totalCents}|${rows.map((r) => `${r.contact}:${r.mode}:${r.value}`).join(",")}`;
+  const fund = fundState && fundState.key === payKey ? fundState : null;
   const shares = sharesOf(p);
-  const unreachable = rows.findIndex((r) => !isEmail(r.contact) && !isWallet(r.contact));
+  const unreachable = rows.findIndex((r) => !reachable(r.contact));
   const unnamed = rows.findIndex((r) => !r.name);
-  const issue = p.issue ?? (unnamed >= 0 ? "Give everyone a name." : unreachable >= 0 ? `Add an email or wallet for ${rows[unreachable].name}.` : rows.length > MAX_RECIPIENTS ? `Up to ${MAX_RECIPIENTS} people per payment.` : null);
+  const issue = p.issue ?? (unnamed >= 0 ? "Give everyone a name." : unreachable >= 0 ? `Add an email or wallet for ${rows[unreachable].name}.` : rows.length > MAX_RECIPIENTS ? `Up to ${MAX_RECIPIENTS} people per payment.` : nameIssue ? nameIssue.text : null);
   const ready = !issue && questions.length === 0;
   // Unfinished (nothing to fix yet: a total, a name or a contact still to type) is said once, on the button.
   // A real problem (amounts over the total, percentages over 100%, money left unassigned) gets the amber line.
-  const unfinished = !rows.length || unnamed >= 0 || unreachable >= 0 || Boolean(p.issue?.startsWith("Enter how much")) || p.issue === "Add someone to pay.";
+  const unfinished = !rows.length || unnamed >= 0 || unreachable >= 0 || nameIssue?.kind === "wait" || Boolean(p.issue?.startsWith("Enter how much")) || p.issue === "Add someone to pay.";
   const busy = phase !== "idle" && phase !== "pending";
   /** A transfer to Weep's fee recipient, as recorded in the transaction (not a payment to a person). */
   const isFee = (m: Moved) => Boolean(fee && m.to.toLowerCase() === fee.recipient);
@@ -152,23 +208,37 @@ export default function SendFlow() {
   const send = async () => {
     setMessage(null);
     if (!address || !wallet.send || !wallet.sign) { setPhase("signin"); requestConnect(); return; }
-    if (!wallet.onMonad) { setMessage("Your wallet is on another network. Switch to Monad at the top, then send."); return; }
+    if (!wallet.onMonad) { setMessage(`Your wallet is on another network. Switch to ${NET.name} at the top, then send.`); return; }
     try {
       setPhase("gas");
-      if (!(await ensureGas(wallet))) { setPhase("idle"); window.open(FAUCET, "_blank", "noopener"); setMessage("Sending needs a little MON for the network fee. Get some free from the faucet, then send."); return; }
+      if (!(await ensureGas(wallet))) { setPhase("idle"); window.open(FAUCET, "_blank", "noopener"); setMessage(`Sending needs a little ${NET.chain.nativeCurrency.symbol} for the network fee. Get some free from the faucet, then send.`); return; }
       const emails = [...new Set(rows.filter((r) => isEmail(r.contact)).map((r) => r.contact.toLowerCase()))];
       const map = emails.length ? await walletsFor(emails) : resolved;
-      const lines = rows.map((r, i) => ({ name: r.name, wallet: isEmail(r.contact) ? map[r.contact.toLowerCase()] : r.contact, cents: p.cents[i] }));
+      // Resolve again right before paying: if a name now points somewhere else, stop and show it
+      if (ensNames.length) {
+        setPhase("resolving");
+        const fresh = await Promise.all(ensNames.map((n) => resolveRecipient(n)));
+        const moved = fresh.find((f) => f.address?.toLowerCase() !== recipientOf(f.name)?.address?.toLowerCase());
+        if (moved) { setNames((m) => ({ ...m, ...Object.fromEntries(fresh.map((f) => [f.name, f])) })); throw new Error(`${moved.name} now points to a different wallet. Check it, then send again. Nothing was sent.`); }
+      }
+      const lines = rows.map((r, i) => ({ name: r.name, ens: isName(r.contact) ? r.contact.toLowerCase() : null, wallet: walletOf(r.contact, map), cents: p.cents[i] }));
       const amounts = lines.map((l) => BigInt(l.cents) * CENT);
       if (!fee) throw new Error("Still reading Weep's fee. Try again in a moment. Nothing was sent.");
       const feeUnits = feeOn(BigInt(p.totalCents) * CENT, fee);
       const need = BigInt(p.totalCents) * CENT + feeUnits; // everyone's amounts, plus Weep's fee on top
 
-      if ((await ausdBalance(address)) < need) {
-        setPhase("minting");
-        const top = BigInt(Math.max(100, Math.ceil(p.totalCents / 100) + 1)) * ONE;
-        const minted = await wallet.send({ to: AUSD, data: mintData(address, top) });
-        if (!(await waitForReceipt(minted))) throw new Error("Couldn't add test dollars. Nothing was sent.");
+      const balance = await ausdBalance(address);
+      if (balance < need) {
+        if (NET.token.mintable) {
+          setPhase("minting");
+          const top = BigInt(Math.max(100, Math.ceil(p.totalCents / 100) + 1)) * ONE;
+          const minted = await wallet.send({ to: AUSD, data: mintData(address, top) });
+          if (!(await waitForReceipt(minted))) throw new Error("Couldn't add test dollars. Nothing was sent.");
+        } else if (NET.uniswap) {
+          // Fund first: quote the exact shortfall, and let the payer review it before anything is signed
+          await prepareFund(need, need - balance);
+          return;
+        } else throw new Error(`You need ${cash(need - balance)} more ${NET.token.symbol}. Nothing was sent.`);
       }
       if ((await ausdAllowance(address, PAY)) < need) {
         setPhase("approve");
@@ -182,7 +252,7 @@ export default function SendFlow() {
       try { ok = await waitForReceipt(hash); } catch { setPendingHash(hash); setPhase("pending"); return; }
       if (!ok) throw new Error("The network turned the payment down (the fee may have changed). Nothing was sent.");
       const moved = await transfersIn(hash, address).catch(() => [] as Moved[]);
-      setReceipt({ hash, totalCents: p.totalCents, lines, moved });
+      setReceipt({ hash, totalCents: p.totalCents, lines, moved, swap: swapHash });
       setPhase("idle");
       setStage("done");
       try { navigator.vibrate?.([12, 60, 12]); } catch {}
@@ -206,6 +276,70 @@ export default function SendFlow() {
     return () => window.removeEventListener("weep:connect-closed", onClosed);
   }, [phase]);
 
+  /** Fund, step 1: quote exactly the shortfall (EXACT_OUTPUT of the payout token) from the chosen asset. */
+  async function prepareFund(need: bigint, short: bigint, from = fundFrom) {
+    setFund({ key: payKey, need, short, quote: null, error: null });
+    if (!address) return;
+    setPhase("quoting");
+    try {
+      const quote = await getQuote(address, from.address, short.toString());
+      setFund({ key: payKey, need, short, quote, error: null });
+    } catch (e) {
+      setFund({ key: payKey, need, short, quote: null, error: (e as Error).message });
+    } finally {
+      setPhase("idle");
+    }
+  }
+
+  /**
+   * Fund, step 2, once the payer has reviewed the quote: Permit2 approval if the asset needs it, the permit
+   * signature if the quote asks for one, the swap itself, then a balance check. Only when the swapped balance
+   * covers every share plus Weep's fee does the payout carry on, as its own transaction.
+   */
+  const runFund = async () => {
+    if (!fund || !address || !wallet.send || !wallet.signTyped) return;
+    setMessage(null);
+    try {
+      let q = fund.quote;
+      if (!q || Date.now() - q.receivedAt > QUOTE_TTL_MS) {
+        setPhase("quoting");
+        q = await getQuote(address, fundFrom.address, fund.short.toString());
+        setFund((f) => (f ? { ...f, quote: q, error: null } : f));
+      }
+      if (q.routing !== "CLASSIC") throw new Error("Uniswap offered a route Weep doesn't use on this network. Refresh the quote.");
+      if (fundFrom.address !== NATIVE) {
+        const max = q.quote.input?.maximumAmount ?? q.quote.input?.amount ?? "0";
+        const { approval } = await checkApproval(address, fundFrom.address, max);
+        if (approval) {
+          setPhase("approve");
+          const h = await wallet.send({ to: approval.to, data: approval.data });
+          if (!(await waitForReceipt(h))) throw new Error("The Permit2 approval didn't go through. Nothing was swapped.");
+        }
+      }
+      let signature: string | undefined;
+      if (q.permitData) {
+        setPhase("permit");
+        const pd = q.permitData;
+        const primaryType = Object.keys(pd.types).find((k) => k.startsWith("Permit") && k !== "PermitDetails") ?? "PermitSingle";
+        signature = await wallet.signTyped({ domain: pd.domain, types: pd.types, primaryType, message: pd.values });
+      }
+      const swap = !q.permitData && q.swapTransaction ? q.swapTransaction : (await buildSwap(q.quote, q.permitData, signature)).swap;
+      if (!swap?.data || swap.data === "0x" || Number(swap.chainId ?? NET.chain.id) !== NET.chain.id) throw new Error("Uniswap returned a transaction Weep can't use. Nothing was swapped.");
+      setPhase("swapping");
+      const h = await wallet.send({ to: swap.to, data: swap.data, value: swap.value ? BigInt(swap.value) : undefined });
+      if (!(await waitForReceipt(h))) throw new Error("The swap didn't go through. Nothing was paid.");
+      setSwapHash(h);
+      // Verify before settling: the swapped balance must cover every share plus Weep's fee
+      if ((await ausdBalance(address)) < fund.need) throw new Error(`The swap confirmed, but you're still short of ${cash(fund.need)} ${NET.token.symbol}. What you swapped is in your wallet. Nothing was paid.`);
+      setFund(null);
+      setPhase("idle");
+      await send();
+    } catch (e) {
+      setPhase("idle");
+      setMessage(rejected(e) ? "Cancelled. Nothing was paid." : (e as Error)?.message || "The swap didn't complete. Nothing was paid.");
+    }
+  };
+
   /** A payment still confirming: look again without sending anything new. */
   const checkPending = async () => {
     if (!pendingHash || !address) return;
@@ -214,8 +348,8 @@ export default function SendFlow() {
       const ok = await waitForReceipt(pendingHash, 30000);
       if (!ok) { setPendingHash(null); setPhase("idle"); setMessage("The network turned the payment down. Nothing was sent."); return; }
       const moved = await transfersIn(pendingHash, address).catch(() => [] as Moved[]);
-      const lines = rows.map((r, i) => ({ name: r.name, wallet: isEmail(r.contact) ? resolved[r.contact.toLowerCase()] : r.contact, cents: p.cents[i] }));
-      setReceipt({ hash: pendingHash, totalCents: p.totalCents, lines, moved });
+      const lines = rows.map((r, i) => ({ name: r.name, ens: isName(r.contact) ? r.contact.toLowerCase() : null, wallet: walletOf(r.contact, resolved), cents: p.cents[i] }));
+      setReceipt({ hash: pendingHash, totalCents: p.totalCents, lines, moved, swap: swapHash });
       setPendingHash(null);
       setPhase("idle");
       setStage("done");
@@ -227,12 +361,18 @@ export default function SendFlow() {
     phase === "signin" ? "Signing in" :
     phase === "gas" ? "Covering the network fee" :
     phase === "lookup" ? "Sign to reach their emails" :
+    phase === "resolving" ? "Checking ENS names" :
+    phase === "quoting" ? "Getting a Uniswap quote" :
+    phase === "permit" ? "Sign the swap allowance" :
+    phase === "swapping" ? "Swapping through Uniswap" :
     phase === "minting" ? "Adding test dollars" :
     phase === "approve" ? "Allow the payment in your wallet" :
     phase === "confirm" ? "Confirm in your wallet" :
     phase === "sending" ? "Sending" :
     phase === "pending" ? "Still confirming" :
     questions.length ? "Answer the questions above" :
+    nameIssue && !p.issue && unnamed < 0 && unreachable < 0 ? (nameIssue.kind === "wait" ? "Resolving names" : nameIssue.kind === "bad" ? "Fix the ENS name" : "Confirm their preference") :
+    fund ? "Fund it first" :
     issue ? (!rows.length ? "Add someone to pay" : p.issue?.startsWith("Enter how much") ? "Enter the total" : unnamed >= 0 && !p.issue ? "Name everyone" : unreachable >= 0 && !p.issue ? "Add their email or wallet" : "Fix the amounts") :
     !address ? `Sign in to send ${money(p.totalCents)}` :
     `Send ${money(p.totalCents)}`;
@@ -279,6 +419,12 @@ export default function SendFlow() {
                 <span className="pay-status"><span className="pay-live" aria-hidden />{rows.length ? `${count(rows.length)}${p.totalCents ? ` · ${money(p.totalCents)}` : ""}` : "Nobody yet"}</span>
               </span>
             </header>
+            {NET.ens && AGENT_NAME && (
+              <Link href="/agent" className="i-agent">
+                Settled by <b>{AGENT_NAME}</b>
+                {agent ? (agent.registry.ok ? <span className="is-ok"><BadgeCheck size={13} aria-hidden /> ERC-8004 agent, verified on ENS</span> : <span>identity not verified</span>) : <span>checking identity…</span>}
+              </Link>
+            )}
 
             {questions.length > 0 && (
               <div className="i-questions" role="status">
@@ -302,7 +448,7 @@ export default function SendFlow() {
               <AnimatePresence initial={false}>
                 {people.map((x, i) => {
                   const r = rows[i];
-                  const bad = r.contact && !isEmail(r.contact) && !isWallet(r.contact);
+                  const bad = r.contact && !reachable(r.contact);
                   return (
                     <motion.li key={x.key} className="i-row" layout={reduce ? false : "position"} initial={{ opacity: 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}>
                       <span className={x.name || x.contact ? "i-avatar" : "i-avatar is-empty"} aria-hidden>{x.name || x.contact ? initials(x.name || x.contact) : i + 1}</span>
@@ -312,6 +458,20 @@ export default function SendFlow() {
                           value={editing !== x.key && isWallet(x.contact) ? short(x.contact.trim()) : x.contact} title={x.contact || undefined}
                           onFocus={() => setEditing(x.key)} onBlur={() => setEditing(null)}
                           inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => edit(x.key, { contact: e.target.value })} />
+                        {isName(r.contact) && (() => {
+                          const v = names[r.contact.toLowerCase()];
+                          if (!v || v === "loading") return <span className="i-ens is-wait">Resolving on ENS…</span>;
+                          if (v === "failed" || !v.address) return <span className="i-ens is-bad"><TriangleAlert size={12} aria-hidden /> No wallet set for this name</span>;
+                          const where = <a href={`${EXPLORER}/address/${v.address}`} target="_blank" rel="noreferrer">{short(v.address)}</a>;
+                          if (v.fit === "accepts") return <span className="i-ens is-ok"><BadgeCheck size={12} aria-hidden /> {where} · takes {NET.token.symbol}{v.rank === 1 ? ", first choice" : ` (choice ${v.rank})`}</span>;
+                          if (v.fit === "no-preference") return <span className="i-ens is-ok"><BadgeCheck size={12} aria-hidden /> {where} · no payment preference set</span>;
+                          return (
+                            <span className={`i-ens ${preferenceOk[v.name] ? "is-ok" : "is-warn"}`}>
+                              <TriangleAlert size={12} aria-hidden /> {where} · prefers {v.preference?.[0] ? describeAsset(v.preference[0]) : "another asset"}
+                              {!preferenceOk[v.name] && <button type="button" className="i-ens-ok" disabled={busy} onClick={() => setPreferenceOk((m) => ({ ...m, [v.name]: true }))}>Pay in {NET.token.symbol} anyway</button>}
+                            </span>
+                          );
+                        })()}
                       </span>
                       <span className="i-rule">
                         <span className="i-modes" role="radiogroup" aria-label={`How ${x.name || "this person"}'s part is set`}>
@@ -343,11 +503,45 @@ export default function SendFlow() {
               {issue
                 ? <span>{issue}</span>
                 : <span><Check size={14} strokeWidth={3} aria-hidden /> Adds up: {money(p.totalCents)} to {count(rows.length)}, all in one payment.{p.extraCents.length ? ` ${p.extraCents.length === 1 ? "One person gets" : `${p.extraCents.length} people get`} 1¢ more so it's exact.` : ""}
-                    {fee && <> Plus {feeDollars(feeOn(BigInt(p.totalCents) * CENT, fee))} Weep fee ({feeRate(fee)}) on top: they get 100%.</>}</span>}
+                    {fee && <> Plus {feeDollars(feeOn(BigInt(p.totalCents) * CENT, fee))} Weep fee ({feeRate(fee)}) on top: they get 100%.</>}
+                    {fee && provenAccount(agent, fee.recipient) && <> The fee goes to {AGENT_NAME}&apos;s proven account.</>}</span>}
             </div>
             )}
 
-            <button type="button" className={`pay-send${busy ? " is-busy" : ""}`} onClick={phase === "pending" ? checkPending : send} disabled={(!ready && phase !== "pending") || busy} aria-busy={busy || undefined}>
+            {fund && (
+              <section className="i-fund" aria-label="Fund this payout through Uniswap">
+                <p className="i-fund-head"><Repeat size={14} aria-hidden /> Fund it through Uniswap</p>
+                <p className="i-fund-text">You&apos;re {cash(fund.short)} {NET.token.symbol} short of {cash(fund.need)} (everyone&apos;s amounts plus Weep&apos;s fee). Swap for exactly that, then the payout goes out.</p>
+                {FUND_TOKENS.length > 1 && (
+                  <label className="i-fund-from">Pay with
+                    <select value={fundFrom.address} disabled={busy} onChange={(e) => { const t = FUND_TOKENS.find((f) => f.address === e.target.value) ?? FUND_TOKENS[0]; setFundFrom(t); prepareFund(fund.need, fund.short, t); }}>
+                      {FUND_TOKENS.map((t) => <option key={t.address} value={t.address}>{t.symbol}</option>)}
+                    </select>
+                  </label>
+                )}
+                {fund.quote && (
+                  <dl className="i-fund-quote">
+                    <div><dt>You pay</dt><dd>{tokenAmount(fund.quote.quote.input?.amount, fundFrom.decimals, fundFrom.symbol)}{fund.quote.quote.input?.maximumAmount ? <small> at most {tokenAmount(fund.quote.quote.input.maximumAmount, fundFrom.decimals, fundFrom.symbol)}</small> : null}</dd></div>
+                    <div><dt>You get</dt><dd>{tokenAmount(fund.quote.quote.output?.amount, DECIMALS, NET.token.symbol)}</dd></div>
+                    {typeof fund.quote.quote.priceImpact === "number" && <div><dt>Price impact</dt><dd>{fund.quote.quote.priceImpact.toFixed(2)}%</dd></div>}
+                    {fund.quote.quote.slippage !== undefined && <div><dt>Slippage</dt><dd>{String(fund.quote.quote.slippage)}%</dd></div>}
+                    {fund.quote.quote.gasFeeUSD && <div><dt>Network fee</dt><dd>${Number(fund.quote.quote.gasFeeUSD).toFixed(2)}</dd></div>}
+                    {fund.quote.quote.routeString && <div><dt>Route</dt><dd className="i-fund-route">{fund.quote.quote.routeString}</dd></div>}
+                  </dl>
+                )}
+                {fund.error && <p className="m-error" role="alert">{fund.error}</p>}
+                <div className="i-fund-actions">
+                  <button type="button" className="btn-connect" onClick={runFund} disabled={busy || !fund.quote}>
+                    {phase === "quoting" ? "Getting a quote…" : phase === "approve" ? "Allow it in your wallet" : phase === "permit" ? "Sign the allowance" : phase === "swapping" ? "Swapping…" : `Swap for ${cash(fund.short)} ${NET.token.symbol}`}
+                  </button>
+                  <button type="button" className="m-text-btn" onClick={() => prepareFund(fund.need, fund.short)} disabled={busy}>Refresh quote</button>
+                  <button type="button" className="m-text-btn" onClick={() => setFund(null)} disabled={busy}>Cancel</button>
+                </div>
+                <p className="m-quiet">Two transactions, each signed in your wallet: the swap, then the payout. The payout only goes out once the swap has landed.</p>
+              </section>
+            )}
+
+            <button type="button" className={`pay-send${busy ? " is-busy" : ""}`} onClick={phase === "pending" ? checkPending : send} disabled={(!ready && phase !== "pending") || busy || Boolean(fund)} aria-busy={busy || undefined}>
               <span className="pay-send-progress" aria-hidden />
               <motion.span className="pay-send-fill" aria-hidden initial={false}
                 animate={{ scaleX: phase === "sending" ? 0.92 : phase === "confirm" ? 0.6 : phase === "approve" || phase === "minting" ? 0.4 : phase === "lookup" ? 0.25 : phase === "gas" ? 0.15 : phase === "signin" ? 0.1 : 0 }}
@@ -361,7 +555,7 @@ export default function SendFlow() {
               </span>
             </button>
             {phase === "pending" && pendingHash ? (
-              <p className="m-warn" role="status">Sent, but Monad hasn&apos;t confirmed it yet. It isn&apos;t complete until it confirms. <a href={`${EXPLORER}/tx/${pendingHash}`} target="_blank" rel="noreferrer">Track it</a> or tap to check again.</p>
+              <p className="m-warn" role="status">Sent, but {NET.name} hasn&apos;t confirmed it yet. It isn&apos;t complete until it confirms. <a href={`${EXPLORER}/tx/${pendingHash}`} target="_blank" rel="noreferrer">Track it</a> or tap to check again.</p>
             ) : message ? <p className="m-error" role="alert">{message}</p> : null}
           </motion.div>
         )}
@@ -374,14 +568,14 @@ export default function SendFlow() {
               <motion.path d="M20 33 l8 8 l16 -18" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : 0.4, ease: EASE }} />
             </svg>
             <h1 className="pay-done-amount">{money(receipt.totalCents)} sent</h1>
-            <p className="pay-done-sub">Confirmed on Monad. This is what each person received:</p>
+            <p className="pay-done-sub">Confirmed on {NET.name}. This is what each person received:</p>
             <ul className="i-proof" aria-label="Confirmed transfers">
               {receipt.moved.filter((m) => !isFee(m)).map((m, i) => {
                 const who = receipt.lines.find((l) => l.wallet?.toLowerCase() === m.to.toLowerCase());
                 return (
                   <motion.li key={`${m.to}-${i}`} initial={{ opacity: 0, y: reduce ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.3, delay: reduce ? 0 : 0.45 + Math.min(i, 10) * 0.05, ease: EASE }}>
                     <span className="i-proof-check" aria-hidden><Check size={12} strokeWidth={3} /></span>
-                    <span className="i-proof-name">{who?.name ?? short(m.to)}</span>
+                    <span className="i-proof-name">{who?.name ?? short(m.to)}{who?.ens && <small className="i-proof-ens">{who.ens}</small>}</span>
                     <a className="i-proof-wallet" href={`${EXPLORER}/address/${m.to}`} target="_blank" rel="noreferrer">{short(m.to)}</a>
                     <span className="i-proof-amount">+{cash(m.units)}</span>
                   </motion.li>
@@ -391,10 +585,12 @@ export default function SendFlow() {
             <dl className="pay-receipt">
               <div><dt>Delivered</dt><dd>{cash(receipt.moved.filter((m) => !isFee(m)).reduce((a, m) => a + m.units, BigInt(0)))} of {money(receipt.totalCents)}</dd></div>
               <div><dt>Weep fee, paid on top</dt><dd>{receipt.moved.length ? feeDollars(receipt.moved.filter(isFee).reduce((a, m) => a + m.units, BigInt(0))) : "See receipt"}</dd></div>
-              <div><dt>Receipt</dt><dd><a href={`${EXPLORER}/tx/${receipt.hash}`} target="_blank" rel="noreferrer">{receipt.hash.slice(0, 6)}…{receipt.hash.slice(-4)} <ArrowUpRight size={14} aria-hidden /></a></dd></div>
+              {receipt.swap && <div><dt>Funded through Uniswap</dt><dd><a href={`${EXPLORER}/tx/${receipt.swap}`} target="_blank" rel="noreferrer">{receipt.swap.slice(0, 6)}…{receipt.swap.slice(-4)} <ArrowUpRight size={14} aria-hidden /></a></dd></div>}
+              {NET.ens && AGENT_NAME && <div><dt>Settled by</dt><dd><Link href="/agent">{AGENT_NAME}</Link></dd></div>}
+              <div><dt>{receipt.swap ? "Payout" : "Receipt"}</dt><dd><a href={`${EXPLORER}/tx/${receipt.hash}`} target="_blank" rel="noreferrer">{receipt.hash.slice(0, 6)}…{receipt.hash.slice(-4)} <ArrowUpRight size={14} aria-hidden /></a></dd></div>
             </dl>
             {rows.some((r) => isEmail(r.contact)) && <p className="m-quiet">People paid by email open it in My money by signing in with that email.</p>}
-            <button type="button" className="btn-connect pay-again" onClick={() => { setStage("check"); setReceipt(null); }}>Pay them again</button>
+            <button type="button" className="btn-connect pay-again" onClick={() => { setStage("check"); setReceipt(null); setSwapHash(null); }}>Pay them again</button>
             <Link href="/money" className="m-text-btn m-link">See My money</Link>
           </motion.div>
         )}

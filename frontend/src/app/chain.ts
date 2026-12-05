@@ -1,16 +1,22 @@
 import { WEEP_POOLS } from "./setup-message";
+import { NET } from "./network";
 
 /**
- * Read-only access to Weep on Monad testnet with plain JSON-RPC (no wallet library, ~1 KB), plus the
+ * Read-only access to Weep on its network (network.ts) with plain JSON-RPC (no wallet library, ~1 KB), plus the
  * call data for the transactions the customer can make. Addresses: README "Contracts".
  */
-export const RPC = process.env.NEXT_PUBLIC_MONAD_RPC || "https://testnet-rpc.monad.xyz";
-export const EXPLORER = "https://testnet.monadexplorer.com";
-export const FAUCET = "https://faucet.monad.xyz";
+export const RPC = NET.rpc;
+export const EXPLORER = NET.explorer;
+export const FAUCET = NET.faucet;
 /** Every business's tip pool comes from WEEP_POOLS (setup-message.ts). */
 export { WEEP_POOLS };
-/** Agora USD (test), 18 decimals; set NEXT_PUBLIC_AUSD if a new pool uses a new token. */
-export const AUSD = (process.env.NEXT_PUBLIC_AUSD || "0xcEF38D455529Dbc2e37654452C288C25e18ADea4") as `0x${string}`;
+/**
+ * The payout token Weep settles in on this network (AUSD test dollars on Monad, USDC on Sepolia). The name AUSD is
+ * kept for the many places that read it; its address and decimals come from network.ts.
+ */
+export const AUSD = NET.token.address;
+export const DECIMALS = NET.token.decimals;
+const TEN = BigInt(10);
 
 const SEL = {
   currentPolicy: "0xc7d29856", balanceOf: "0x70a08231", transfer: "0xa9059cbb", mint: "0x40c10f19",
@@ -59,7 +65,7 @@ export const feeRate = (fee: Fee) => `${Number(fee.bps) / 100}%`;
  * so a fee is never shown rounded. On whole-cent amounts every fee here is a whole number of 1/100,000 dollars.
  */
 export function feeDollars(units: bigint) {
-  const d = Number(units / BigInt(10) ** BigInt(13)) / 100_000;
+  const d = Number(units / TEN ** BigInt(DECIMALS - 5)) / 100_000;
   return `$${d.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 5 })}`;
 }
 
@@ -105,9 +111,9 @@ export async function ausdAllowance(owner: string, spender: string) {
   return BigInt(await call(AUSD, SEL.allowance + word(owner) + word(spender)));
 }
 
-/** Dollars (2 decimals) ⇄ AUSD base units (18 decimals). */
-const CENT = BigInt(10) ** BigInt(16);       // one cent in AUSD base units
-const BASIS = BigInt(10) ** BigInt(14);      // 1/10,000 of a dollar
+/** Dollars (2 decimals) ⇄ payout-token base units (18 decimals for AUSD, 6 for USDC). */
+export const CENT = TEN ** BigInt(DECIMALS - 2);   // one cent in base units
+const BASIS = TEN ** BigInt(DECIMALS - 4);         // 1/10,000 of a dollar
 export const toUnits = (dollars: number) => BigInt(Math.round(dollars * 100)) * CENT;
 export const toDollars = (units: bigint) => Number(units / BASIS) / 10000;
 
@@ -127,6 +133,7 @@ export function tipIndividualData(name: string, wallet: string, units: bigint, f
 export const tipTeamData = (units: bigint, fee: bigint) => (SEL.tipTeam + word(units.toString(16)) + word(fee.toString(16))) as `0x${string}`;
 /** payoutTeam(): anyone can pay the pool out; it only ever pays the saved team, by the saved split. */
 export const payoutData = SEL.payoutTeam as `0x${string}`;
+/** Test-token mint (MockAUSD on Monad only; real USDC on Sepolia can't be minted). */
 export const mintData = (to: string, units: bigint) => (SEL.mint + word(to) + word(units.toString(16))) as `0x${string}`;
 
 /**
