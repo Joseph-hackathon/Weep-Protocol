@@ -12,6 +12,7 @@ import { saveLastMethod } from "./last-method";
 import { NETWORK_CHAIN, directProvider, disconnectDirect, forgetSavedConnections, setSignedOut, switchDirect, switchProvider, useDirectWallets, useSignedOut, type Eip1193 } from "./wallet-store";
 import { publishWallet, type Tx, type TypedData } from "./wallet-bridge";
 import { RPC, ausdBalance, toDollars } from "./chain";
+import { friendly } from "./errors";
 
 const client = createPublicClient({ chain: CHAIN, transport: http(RPC) });
 const CHAIN_CAIP = `eip155:${CHAIN.id}`;
@@ -204,7 +205,7 @@ export default function ConnectButton({ openOnMount = false }: { openOnMount?: b
         await privyWallet?.switchChain(CHAIN.id);
       }
     } catch (e) {
-      setSwitchError((e as Error)?.message || `Couldn't switch. Open your wallet and choose ${CHAIN.name}.`);
+      setSwitchError(friendly(e, `Couldn't switch. Open your wallet and choose ${CHAIN.name}.`));
     }
     clearTimeout(hint);
     setSwitching(false);

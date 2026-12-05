@@ -7,6 +7,13 @@ import { NET } from "./network";
  * (Fund), then WeepPay (Settle). Calls go through /api/fund so the API key stays on the server.
  */
 export const NATIVE = "0x0000000000000000000000000000000000000000" as const;
+/** The only contracts a funding transaction may go to: Uniswap's Universal Router 2.1.2 on Sepolia, and Permit2 as the
+ *  spender of a token approval. Whatever the API returns, the wallet is never asked to send anywhere else. */
+export const UNIVERSAL_ROUTER = "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3" as const;
+export const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3" as const;
+/** An approval transaction is exactly `approve(Permit2, …)` on the funding token itself. */
+export const isPermit2Approval = (tx: Tx, token: string) =>
+  tx.to.toLowerCase() === token.toLowerCase() && tx.data.toLowerCase().startsWith("0x095ea7b3" + PERMIT2.slice(2).toLowerCase().padStart(64, "0")) && !BigInt(tx.value || "0");
 
 export type FundToken = { address: `0x${string}`; symbol: string; decimals: number };
 
@@ -49,7 +56,7 @@ export const QUOTE_TTL_MS = 30_000;
 async function call<T>(step: string, body: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/fund", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step, ...body }) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(fundError(data?.error, data?.message));
+  if (!res.ok) throw new Error(fundError(data?.error));
   return data as T;
 }
 
@@ -60,8 +67,10 @@ const ERRORS: Record<string, string> = {
   QuoteAmountTooLowError: "That amount is too small to quote.",
   UnsupportedTokenError: "Uniswap doesn't support that token here.",
   UpstreamTimeoutError: "Uniswap took too long to answer. Try again.",
+  "rate-limited": "Too many quotes in a short time. Wait a moment, then try again.",
+  forbidden: "Funding only works from Weep itself.",
 };
-export const fundError = (code?: string, message?: string) => (code && ERRORS[code]) || message || "Uniswap couldn't quote this just now.";
+export const fundError = (code?: string) => (code && ERRORS[code]) || "Uniswap couldn't quote this just now. Try again.";
 
 export const checkApproval = (walletAddress: string, token: string, amount: string) =>
   call<{ approval: Tx | null }>("approval", { walletAddress, token, amount });

@@ -13,6 +13,7 @@ import {
 import { ensureGas } from "../gas";
 import { resolvePool } from "../pool-link";
 import { NATIVE_SYMBOL, NET } from "../network";
+import { friendly } from "../errors";
 
 /**
  * Customer space as one payment card, on live Monad testnet data.
@@ -217,7 +218,7 @@ export default function TipFlow() {
       refreshFunds(address).catch(() => {});
     } catch (e) {
       setPhase("idle");
-      setMessage(rejected(e) ? "Cancelled. Nothing was sent." : (e as Error)?.message || "Something went wrong. Nothing was sent.");
+      setMessage(rejected(e) ? "Cancelled. Nothing was sent." : friendly(e, "Something went wrong. Nothing was sent."));
     }
   };
 
@@ -259,7 +260,7 @@ export default function TipFlow() {
       setPayout({ state: "done", hash });
       ausdBalance(poolAt).then((b) => setPool(toDollars(b))).catch(() => {});
     } catch (e) {
-      setPayout({ state: "idle", error: rejected(e) ? "Cancelled. Nothing moved." : (e as Error)?.message || "Something went wrong. Nothing moved." });
+      setPayout({ state: "idle", error: rejected(e) ? "Cancelled. Nothing moved." : friendly(e, "Something went wrong. Nothing moved.") });
     }
   };
   /** What each person would get if the pool were paid out now: their group's share, split evenly in the group. */

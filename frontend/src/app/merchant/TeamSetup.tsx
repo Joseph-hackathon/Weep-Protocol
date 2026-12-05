@@ -14,6 +14,7 @@ import { ensureGas } from "../gas";
 import { poolLink } from "../pool-link";
 import QrLink from "../QrLink";
 import { NATIVE_SYMBOL, NET } from "../network";
+import { friendly } from "../errors";
 
 /**
  * Merchant one-prompt setup (co-founder's architecture):
@@ -215,7 +216,7 @@ export default function TeamSetup() {
         wallets: s.wallets === "working" ? "error" : s.wallets,
         pool: s.pool === "working" ? "error" : s.pool,
       }));
-      setError(rejected(e) ? "Cancelled in your wallet. Nothing more was saved." : (e as Error)?.message || "Something went wrong.");
+      setError(rejected(e) ? "Cancelled in your wallet. Nothing more was saved." : friendly(e, "Something went wrong. Nothing more was saved."));
     } finally {
       setRunning(false);
     }
@@ -246,7 +247,7 @@ export default function TeamSetup() {
       setPayout({ state: "done", hash, dollars });
       ausdBalance(poolAt).then((b) => setWaiting(toDollars(b))).catch(() => {});
     } catch (e) {
-      setPayout({ state: "idle", error: rejected(e) ? "Cancelled in your wallet. Nothing moved." : (e as Error)?.message || "Something went wrong. Nothing moved." });
+      setPayout({ state: "idle", error: rejected(e) ? "Cancelled in your wallet. Nothing moved." : friendly(e, "Something went wrong. Nothing moved.") });
     }
   };
   const paying = payout.state === "confirm" || payout.state === "sending";

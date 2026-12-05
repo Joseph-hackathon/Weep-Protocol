@@ -19,6 +19,11 @@ function Mark({ ok }: { ok: boolean }) {
   return ok ? <BadgeCheck size={14} className="ag-ok" aria-label="Verified" /> : <TriangleAlert size={14} className="ag-warn" aria-label="Not verified" />;
 }
 
+/** A record is written by whoever owns the name: only plain https links become clickable (never javascript:, data:, …). */
+function safeLink(url: string): string | null {
+  try { const u = new URL(url); return u.protocol === "https:" ? u.href : null; } catch { return null; }
+}
+
 export default function AgentProfileView() {
   const [name, setName] = useState(AGENT_NAME);
   const [query, setQuery] = useState(AGENT_NAME);
@@ -87,7 +92,7 @@ export default function AgentProfileView() {
               {profile.context ? <pre className="ag-context">{profile.context}</pre> : <p className="m-quiet">No agent-context record.</p>}
               {profile.endpoints.length > 0 && (
                 <ul className="ag-list">
-                  {profile.endpoints.map((e) => <li key={e.protocol}><span>{e.protocol}</span><a href={e.url} target="_blank" rel="noreferrer">{e.url}</a></li>)}
+                  {profile.endpoints.map((e) => <li key={e.protocol}><span>{e.protocol}</span>{safeLink(e.url) ? <a href={safeLink(e.url)!} target="_blank" rel="noopener noreferrer nofollow">{e.url}</a> : <em title="Only https links open from here">{e.url}</em>}</li>)}
                 </ul>
               )}
             </section>
