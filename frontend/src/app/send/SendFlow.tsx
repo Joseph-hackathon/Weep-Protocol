@@ -10,7 +10,7 @@ import { AUSD, CENT, DECIMALS, EXPLORER, FAUCET, approveData, ausdAllowance, aus
 import { NET } from "../network";
 import { AGENT_NAME, describeAsset, isEnsName, provenAccount, readAgent, resolveRecipient, type AgentProfile, type Recipient } from "../ens";
 import { FUND_TOKENS, NATIVE, QUOTE_TTL_MS, UNIVERSAL_ROUTER, buildSwap, checkApproval, getQuote, isPermit2Approval, type FundQuote, type FundToken } from "../uniswap";
-import { ENOUGH, ensureGas } from "../gas";
+import { ensureGas, feeBudget } from "../gas";
 import { MAX_RECIPIENTS, PAY, payData } from "../pay";
 import { plan, sharesOf, type Mode, type Row } from "../allocate";
 import { sendMessage } from "../send-message";
@@ -52,6 +52,17 @@ const tokenAmount = (units: string | undefined, decimals: number, symbol: string
 };
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/**
+ * Uniswap's routeString in plain words. It reads like "[V3] 100.00% = WETH -- 0.3% [0x…] --> USDC" or
+ * "[v4] 100.00% = [1%] [200] [0x…] 0x…": the protocol version and each pool's fee tier are what a payer can use.
+ */
+const routeLabel = (route: string | undefined, from: string) => {
+  const versions = [...new Set([...(route ?? "").matchAll(/\[(v[234])\]/gi)].map((m) => m[1].toLowerCase()))];
+  const tiers = [...(route ?? "").matchAll(/(?:\[|-- )(\d+(?:\.\d+)?%)(?:\]| \[)/g)].map((m) => m[1]);
+  const via = versions.length ? `Uniswap ${versions.join(" + ")}` : "Uniswap";
+  const pools = tiers.length === 1 ? `, ${tiers[0]} pool` : tiers.length > 1 ? `, ${tiers.length} pools` : "";
+  return `${from} → ${NET.token.symbol} on ${via}${pools}`;
+};
 const cash = (u: bigint) => money(Number((u * BigInt(100)) / ONE));
 const pct = (n: number) => (n >= 99.95 ? "100%" : n < 0.05 ? "0%" : `${n < 10 ? n.toFixed(1).replace(/\.0$/, "") : Math.round(n)}%`);
 const initials = (n: string) => n.replace(/@.*/, "").trim().split(/[\s._-]+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -304,10 +315,10 @@ export default function SendFlow() {
     const max = BigInt(q.quote.input?.maximumAmount ?? q.quote.input?.amount ?? "0");
     const native = from.address === NATIVE;
     const have = native ? await monBalance(address) : await tokenBalance(from.address, address);
-    const needs = native ? max + ENOUGH : max;
-    if (have >= needs) return null;
+    const fees = native ? await feeBudget(people.length) : BigInt(0);
+    if (have >= max + fees) return null;
     return native
-      ? `This swap needs up to ${tokenAmount(max.toString(), from.decimals, from.symbol)}, plus about ${tokenAmount(ENOUGH.toString(), from.decimals, from.symbol)} for the swap and payout network fees. Your wallet has ${tokenAmount(have.toString(), from.decimals, from.symbol)}.`
+      ? `This swap needs up to ${tokenAmount(max.toString(), from.decimals, from.symbol)}, plus about ${tokenAmount(fees.toString(), from.decimals, from.symbol)} for the swap and payout network fees. Your wallet has ${tokenAmount(have.toString(), from.decimals, from.symbol)}.`
       : `This swap needs up to ${tokenAmount(max.toString(), from.decimals, from.symbol)}. Your wallet has ${tokenAmount(have.toString(), from.decimals, from.symbol)}.`;
   }
 
@@ -571,7 +582,7 @@ export default function SendFlow() {
             {fund && (
               <section className="i-fund" aria-label="Fund this payout through Uniswap">
                 <p className="i-fund-head"><Repeat size={14} aria-hidden /> Fund it through Uniswap</p>
-                <p className="i-fund-text">You&apos;re {cash(fund.short)} {NET.token.symbol} short of {cash(fund.need)} (everyone&apos;s amounts plus Weep&apos;s fee). Swap for exactly that, then the payout goes out.</p>
+                <p className="i-fund-text">This payout needs {feeDollars(fund.need)} {NET.token.symbol} (everyone&apos;s amounts plus Weep&apos;s fee) and your wallet has {feeDollars(fund.need - fund.short)}. Swap for exactly the {feeDollars(fund.short)} missing, then the payout goes out.</p>
                 {FUND_TOKENS.length > 1 && (
                   <label className="i-fund-from">Pay with
                     <select value={fundFrom.address} disabled={busy} onChange={(e) => { const t = FUND_TOKENS.find((f) => f.address === e.target.value) ?? FUND_TOKENS[0]; setFundFrom(t); prepareFund(fund.need, fund.short, t); }}>
@@ -586,7 +597,7 @@ export default function SendFlow() {
                     {typeof fund.quote.quote.priceImpact === "number" && <div><dt>Price impact</dt><dd>{fund.quote.quote.priceImpact.toFixed(2)}%</dd></div>}
                     {fund.quote.quote.slippage !== undefined && <div><dt>Slippage</dt><dd>{String(fund.quote.quote.slippage)}%</dd></div>}
                     {fund.quote.quote.gasFeeUSD && <div><dt>Network fee</dt><dd>${Number(fund.quote.quote.gasFeeUSD).toFixed(2)}</dd></div>}
-                    {fund.quote.quote.routeString && <div><dt>Route</dt><dd className="i-fund-route">{fund.quote.quote.routeString}</dd></div>}
+                    <div><dt>Route</dt><dd>{routeLabel(fund.quote.quote.routeString, fundFrom.symbol)}</dd></div>
                   </dl>
                 )}
                 {fund.quote && (() => {
