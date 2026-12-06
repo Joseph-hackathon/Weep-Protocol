@@ -1344,8 +1344,10 @@ a.e-feed-amount:hover { text-decoration: underline; text-underline-offset: 3px; 
 .i-fund-landed { display: flex; gap: 8px; align-items: flex-start; margin: var(--space-2) 0 0; font-size: 14px; line-height: 20px; color: #d9f99d; }
 .i-fund-landed svg { flex: none; margin-top: 3px; }
 .i-fund-landed a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.i-fund-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.i-fund-actions .btn-connect { min-height: 44px; }
+/* The swap is the one action: full width; refresh and cancel sit quietly under it, side by side */
+.i-fund-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1) var(--space-2); }
+.i-fund-actions .btn-connect { grid-column: 1 / -1; min-height: 48px; justify-content: center; }
+.i-fund-actions .m-text-btn { min-height: 44px; justify-self: center; }
 .i-proof-ens { display: block; font-size: 12px; color: var(--pay-lime); font-weight: 500; }
 
 /* Send · the receipt: each transfer, from the transaction itself */
