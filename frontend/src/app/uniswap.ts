@@ -1,3 +1,4 @@
+import { getAddress } from "viem";
 import { NET } from "./network";
 
 /**
@@ -26,7 +27,8 @@ export const FUND_TOKENS: FundToken[] = [
   ...(process.env.NEXT_PUBLIC_FUND_TOKENS || "").split(",").map((t) => t.trim()).filter(Boolean).flatMap((t) => {
     const [address, symbol, decimals] = t.split(":");
     return /^0x[0-9a-fA-F]{40}$/.test(address ?? "") && symbol && Number(decimals) >= 0
-      ? [{ address: address as `0x${string}`, symbol, decimals: Number(decimals) }] : [];
+      // Checksummed here, so an address pasted in any letter case still works with viem's strict checks
+      ? [{ address: getAddress(address.toLowerCase()), symbol, decimals: Number(decimals) }] : [];
   }),
 ];
 
