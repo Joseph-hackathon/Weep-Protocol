@@ -121,6 +121,8 @@ export default function SendFlow() {
   // A quote is good for QUOTE_TTL_MS: a clock for the countdown while one is on screen
   const [now, setNow] = useState(() => Date.now());
   const [swapHash, setSwapHash] = useState<string | null>(null);
+  // The payout runs right after the swap in the same handler, before React re-renders, so it reads the swap from here
+  const swapRef = useRef<string | null>(null);
   const totalRef = useRef<HTMLInputElement>(null);
 
   // Someone's own link (/send?to=…&name=…) opens straight on paying them.
@@ -279,7 +281,7 @@ export default function SendFlow() {
       try { ok = await waitForReceipt(hash); } catch { setPendingHash(hash); setPhase("pending"); return; }
       if (!ok) throw new Error("The network turned the payment down (the fee may have changed). Nothing was sent.");
       const moved = await transfersIn(hash, address).catch(() => [] as Moved[]);
-      setReceipt({ hash, totalCents: p.totalCents, lines, moved, swap: swapHash });
+      setReceipt({ hash, totalCents: p.totalCents, lines, moved, swap: swapRef.current ?? swapHash });
       setPhase("idle");
       setStage("done");
       try { navigator.vibrate?.([12, 60, 12]); } catch {}
@@ -388,6 +390,7 @@ export default function SendFlow() {
       setPhase("swapping");
       const h = await wallet.send({ to: swap.to, data: swap.data, value: swap.value ? BigInt(swap.value) : undefined });
       if (!(await waitForReceipt(h))) throw new Error("The swap didn't go through. Nothing was paid.");
+      swapRef.current = h;
       setSwapHash(h);
       // Verify before settling: the swapped balance must cover every share plus Weep's fee
       // The RPC can answer from a node a block behind the receipt, so give the balance a few seconds to catch up
@@ -415,7 +418,7 @@ export default function SendFlow() {
       if (!ok) { setPendingHash(null); setPhase("idle"); setMessage("The network turned the payment down. Nothing was sent."); return; }
       const moved = await transfersIn(pendingHash, address).catch(() => [] as Moved[]);
       const lines = rows.map((r, i) => ({ name: r.name, ens: isName(r.contact) ? r.contact.toLowerCase() : null, wallet: walletOf(r.contact, resolved), cents: p.cents[i] }));
-      setReceipt({ hash: pendingHash, totalCents: p.totalCents, lines, moved, swap: swapHash });
+      setReceipt({ hash: pendingHash, totalCents: p.totalCents, lines, moved, swap: swapRef.current ?? swapHash });
       setPendingHash(null);
       setPhase("idle");
       setStage("done");
@@ -681,7 +684,7 @@ export default function SendFlow() {
               <div><dt>{receipt.swap ? "Payout" : "Receipt"}</dt><dd><a href={`${EXPLORER}/tx/${receipt.hash}`} target="_blank" rel="noreferrer">{receipt.hash.slice(0, 6)}…{receipt.hash.slice(-4)} <ArrowUpRight size={14} aria-hidden /></a></dd></div>
             </dl>
             {rows.some((r) => isEmail(r.contact)) && <p className="m-quiet">People paid by email open it in My money by signing in with that email.</p>}
-            <button type="button" className="btn-connect pay-again" onClick={() => { setStage("check"); setReceipt(null); setSwapHash(null); }}>Pay them again</button>
+            <button type="button" className="btn-connect pay-again" onClick={() => { setStage("check"); setReceipt(null); setSwapHash(null); swapRef.current = null; }}>Pay them again</button>
             <Link href="/money" className="m-text-btn m-link">See My money</Link>
           </motion.div>
         )}
