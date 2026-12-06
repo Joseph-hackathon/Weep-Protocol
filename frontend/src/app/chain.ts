@@ -51,6 +51,10 @@ export async function tokenBalance(token: string, owner: string) {
 export async function settlementToken(contract: string) {
   return ("0x" + (await call(contract, SEL.token)).slice(-40)).toLowerCase();
 }
+/** The network's current gas price, in wei. */
+export async function gasPrice() {
+  return BigInt(await rpc<string>("eth_gasPrice", []));
+}
 export async function monBalance(owner: string) {
   return BigInt(await rpc<string>("eth_getBalance", [owner, "latest"]));
 }

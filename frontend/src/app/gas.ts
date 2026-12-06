@@ -1,6 +1,6 @@
 "use client";
 
-import { monBalance, waitForReceipt } from "./chain";
+import { gasPrice, monBalance, waitForReceipt } from "./chain";
 import { NET } from "./network";
 import type { WalletState } from "./wallet-bridge";
 
@@ -12,6 +12,16 @@ import type { WalletState } from "./wallet-bridge";
  */
 // 0.05 MON on Monad (the same line the server uses); 0.003 ETH on Sepolia, enough for a swap and a payout
 export const ENOUGH = NET.id === "sepolia" ? BigInt(3) * BigInt(10) ** BigInt(15) : BigInt(5) * BigInt(10) ** BigInt(16);
+
+/**
+ * What the swap and the payout can cost in network fees, from the live gas price with double headroom: about
+ * 400k gas for the approvals and the swap, plus the payout (120k, and 45k per person). On Monad, the fixed line.
+ */
+export async function feeBudget(people: number): Promise<bigint> {
+  if (NET.id !== "sepolia") return ENOUGH;
+  const units = BigInt(520_000 + 45_000 * Math.max(1, people));
+  return (await gasPrice()) * BigInt(2) * units;
+}
 
 export async function ensureGas(wallet: WalletState): Promise<boolean> {
   if (!wallet.address) return false;
