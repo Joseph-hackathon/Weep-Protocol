@@ -384,7 +384,7 @@ export default function SendFlow() {
       if (!(await waitForReceipt(h))) throw new Error("The swap didn't go through. Nothing was paid.");
       setSwapHash(h);
       // Verify before settling: the swapped balance must cover every share plus Weep's fee
-      if ((await ausdBalance(address)) < fund.need) throw new Error(`The swap confirmed, but you're still short of ${cash(fund.need)} ${NET.token.symbol}. What you swapped is in your wallet. Nothing was paid.`);
+      if ((await ausdBalance(address)) < fund.need) throw new Error(`The swap confirmed, but you're still short of ${feeDollars(fund.need)} ${NET.token.symbol}. What you swapped is in your wallet. Nothing was paid.`);
       setFund(null);
       setPhase("idle");
       await send();
@@ -608,7 +608,7 @@ export default function SendFlow() {
                 {fund.error && <p className="m-error" role="alert">{fund.error}</p>}
                 <div className="i-fund-actions">
                   <button type="button" className="btn-connect" onClick={runFund} disabled={busy || !fund.quote || Boolean(fund.lack)}>
-                    {phase === "quoting" ? "Getting a quote…" : phase === "approve" ? "Allow it in your wallet" : phase === "permit" ? "Sign the allowance" : phase === "swapping" ? "Swapping…" : `Swap for ${cash(fund.short)} ${NET.token.symbol}`}
+                    {phase === "quoting" ? "Getting a quote…" : phase === "approve" ? "Allow it in your wallet" : phase === "permit" ? "Sign the allowance" : phase === "swapping" ? "Swapping…" : `Swap for ${feeDollars(fund.short)} ${NET.token.symbol}`}
                   </button>
                   <button type="button" className="m-text-btn" onClick={() => prepareFund(fund.need, fund.short)} disabled={busy}>Refresh quote</button>
                   <button type="button" className="m-text-btn" onClick={() => setFund(null)} disabled={busy}>Cancel</button>
