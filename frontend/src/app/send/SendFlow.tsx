@@ -390,7 +390,13 @@ export default function SendFlow() {
       if (!(await waitForReceipt(h))) throw new Error("The swap didn't go through. Nothing was paid.");
       setSwapHash(h);
       // Verify before settling: the swapped balance must cover every share plus Weep's fee
-      if ((await ausdBalance(address)) < fund.need) throw new Error(`The swap confirmed, but you're still short of ${feeDollars(fund.need)} ${NET.token.symbol}. What you swapped is in your wallet. Nothing was paid.`);
+      // The RPC can answer from a node a block behind the receipt, so give the balance a few seconds to catch up
+      let held = await ausdBalance(address);
+      for (let i = 0; i < 10 && held < fund.need; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        held = await ausdBalance(address);
+      }
+      if (held < fund.need) throw new Error(`The swap confirmed, but you're still short of ${feeDollars(fund.need)} ${NET.token.symbol}. What you swapped is in your wallet. Nothing was paid.`);
       setFund(null);
       setPhase("idle");
       await send();
