@@ -243,6 +243,8 @@
 }
 
 /* ── The void: full-bleed background that fits every screen ─────────────────── */
+/* Calm by default: decorative motion plays a few times and then rests, so an open tab stays still and
+   doesn't keep the GPU busy. Only motion that means "still working" (spinners, loaders, a live scanner) loops. */
 .void {
   position: fixed; inset: 0; overflow: hidden; z-index: 0;
   background: radial-gradient(120% 90% at 50% 40%, var(--surface-void-center) 0%, var(--surface-void-mid) 55%, var(--surface-void-edge) 100%);
@@ -261,11 +263,11 @@
 }
 /* Positions keep each glow's on-screen centre where the full-size layer had it. */
 .void-glow-a { --g: color-mix(in srgb, var(--glow-1) 20%, transparent); width: min(18vmax, 400px); aspect-ratio: 1; left: 6vmax; top: 1vmax;
-  animation: void-drift-a 38s ease-in-out infinite alternate; }
+  animation: void-drift-a 38s ease-in-out 2 alternate; }
 .void-glow-b { --g: color-mix(in srgb, var(--glow-2) 20%, transparent); width: min(16.75vmax, 375px); aspect-ratio: 1; right: -.875vmax; bottom: -5.875vmax;
-  animation: void-drift-b 46s ease-in-out infinite alternate; }
+  animation: void-drift-b 46s ease-in-out 2 alternate; }
 .void-glow-c { --g: color-mix(in srgb, var(--glow-3) 20%, transparent); width: min(12.5vmax, 288px); aspect-ratio: 1; left: calc(25% + 18.75vmax); top: calc(30% + 18.75vmax);
-  animation: void-drift-c 54s ease-in-out infinite alternate; }
+  animation: void-drift-c 54s ease-in-out 2 alternate; }
 @keyframes void-drift-a { to { transform: translate(3vmax, 2vmax) scale(1.1); } }
 @keyframes void-drift-b { to { transform: translate(-2.5vmax, -1.5vmax) scale(.95); } }
 @keyframes void-drift-c { to { transform: translate(-2vmax, 1.5vmax) scale(1.15); } }
@@ -713,7 +715,7 @@ html[data-settle="true"] .powered-by-logo { filter: none; }
   background: linear-gradient(100deg, var(--text-primary) 0%, var(--text-primary) 38%, #c9b8ff 50%, var(--text-primary) 62%, var(--text-primary) 100%);
   background-size: 300% 100%; background-position: 100% 0;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: kinetic-up 760ms cubic-bezier(.2, .8, .2, 1) both, sheen 7s ease-in-out 1.6s infinite;
+  animation: kinetic-up 760ms cubic-bezier(.2, .8, .2, 1) both, sheen 7s ease-in-out 1.6s 3;
   animation-delay: calc(var(--d, 0ms) + var(--i) * 80ms), 1.6s;
 }
 @keyframes sheen { 0% { background-position: 100% 0; } 40%, 100% { background-position: 0% 0; } }
@@ -759,7 +761,7 @@ html[data-settle="true"] .flower::before { opacity: 1; scale: 1.04; }
     font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-primary);
     animation: rise 500ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms);
   }
-  .role-chip-dot { width: 6px; height: 6px; flex: none; border-radius: var(--radius-full); background: var(--status-success); box-shadow: none; animation: chip-pulse 2.8s ease-in-out infinite; }
+  .role-chip-dot { width: 6px; height: 6px; flex: none; border-radius: var(--radius-full); background: var(--status-success); box-shadow: none; animation: chip-pulse 2.8s ease-in-out 4; }
   .role-chip-amount { position: relative; display: inline-flex; overflow: hidden; height: 16px; }
   .role-chip-amount b { display: block; font-family: var(--font-geist-mono), ui-monospace, monospace; font-weight: 600; color: var(--status-success); }
   .role-chip-muted { color: var(--text-secondary); }
@@ -801,7 +803,7 @@ html[data-settle="true"] .flower::before { opacity: 1; scale: 1.04; }
 .pay-to-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .pay-to-name { font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pay-status { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 16px; color: var(--pay-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pay-live { width: 6px; height: 6px; flex: none; border-radius: var(--radius-full); background: var(--pay-lime); box-shadow: none; animation: chip-pulse 2.4s ease-in-out infinite; }
+.pay-live { width: 6px; height: 6px; flex: none; border-radius: var(--radius-full); background: var(--pay-lime); box-shadow: none; animation: chip-pulse 2.4s ease-in-out 4; }
 .pay-details-btn {
   position: relative; flex: none; height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-2); cursor: pointer;
   font-size: 11px; font-weight: 500; color: #d4d4d8; background: transparent; border: 1px solid var(--pay-line);
@@ -1028,7 +1030,7 @@ html[data-settle="true"] .flower::before { opacity: 1; scale: 1.04; }
 .btn-account:hover { background: var(--raised-hover); border-color: #3d3354; }
 .btn-account[aria-expanded="true"] { background: var(--raised-hover); border-color: rgba(162, 233, 128, .45); }
 .btn-account:focus-visible { outline-color: var(--mint); }
-.acct-dot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--mint); box-shadow: none; animation: chip-pulse 2.4s ease-in-out infinite; }
+.acct-dot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--mint); box-shadow: none; animation: chip-pulse 2.4s ease-in-out 4; }
 .acct-dot.is-wrong { background: var(--status-warning); box-shadow: none; }
 .btn-account .account-address, .panel-address { font-family: var(--font-geist-sans), system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .btn-account .account-address { font-size: inherit; line-height: 16px; font-weight: 600; color: #fff; }

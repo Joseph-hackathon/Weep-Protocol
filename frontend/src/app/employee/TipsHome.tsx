@@ -125,7 +125,8 @@ function Arrivals() {
   const reduce = useReducedMotion();
   const [n, setN] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => { if (!document.hidden) setN((x) => (x + 1) % SAMPLE.length); }, 2800);
+    // One pass through the samples, then the chip rests on the last one
+    const id = setInterval(() => { if (!document.hidden) setN((x) => { if (x + 1 >= SAMPLE.length - 1) clearInterval(id); return Math.min(x + 1, SAMPLE.length - 1); }); }, 2800);
     return () => clearInterval(id);
   }, []);
   return (

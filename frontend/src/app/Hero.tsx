@@ -101,7 +101,8 @@ const ARRIVALS = ["6.00", "4.50", "12.00", "3.25", "8.00"];
 function Arrivals() {
   const [n, setN] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => { if (!document.hidden) setN((x) => (x + 1) % ARRIVALS.length); }, 2800);
+    // One pass through the samples, then the chip rests on the last one
+    const id = setInterval(() => { if (!document.hidden) setN((x) => { if (x + 1 >= ARRIVALS.length - 1) clearInterval(id); return Math.min(x + 1, ARRIVALS.length - 1); }); }, 2800);
     return () => clearInterval(id);
   }, []);
   return (
