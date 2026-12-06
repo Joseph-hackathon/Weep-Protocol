@@ -23,7 +23,7 @@ function domainFields(domain: Record<string, unknown>) {
   return all.filter(([k]) => domain[k] !== undefined).map(([name, type]) => ({ name, type }));
 }
 
-/** Live native balance, refreshed every 10s while connected. */
+/** Live native balance, refreshed every 10s while connected and in view. */
 function useBalance(address?: string) {
   const [value, setValue] = useState<string | null>(null);
   useEffect(() => {
@@ -37,13 +37,15 @@ function useBalance(address?: string) {
       } catch {}
     };
     read();
-    const id = setInterval(read, 10000);
-    return () => { live = false; clearInterval(id); };
+    // Only while the tab is in view; catch up as soon as it is again
+    const id = setInterval(() => { if (!document.hidden) read(); }, 10000);
+    document.addEventListener("visibilitychange", read);
+    return () => { live = false; clearInterval(id); document.removeEventListener("visibilitychange", read); };
   }, [address]);
   return address ? value : null;
 }
 
-/** Live test-dollar (AUSD) balance, refreshed every 10s while connected. */
+/** Live test-dollar (AUSD) balance, refreshed every 10s while connected and in view. */
 function useDollars(address?: string) {
   const [value, setValue] = useState<string | null>(null);
   useEffect(() => {
@@ -56,8 +58,10 @@ function useDollars(address?: string) {
       } catch {}
     };
     read();
-    const id = setInterval(read, 10000);
-    return () => { live = false; clearInterval(id); };
+    // Only while the tab is in view; catch up as soon as it is again
+    const id = setInterval(() => { if (!document.hidden) read(); }, 10000);
+    document.addEventListener("visibilitychange", read);
+    return () => { live = false; clearInterval(id); document.removeEventListener("visibilitychange", read); };
   }, [address]);
   return address ? value : null;
 }

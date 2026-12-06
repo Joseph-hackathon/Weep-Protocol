@@ -31,7 +31,8 @@ const TIPS = [
 
 type Phase = "closed" | "bloom" | "tip" | "split";
 const DURATION: Record<Phase, number> = { closed: 400, bloom: 900, tip: 900, split: 3600 };
-// Blooms once; after that it only cycles tip → split, so the flower never closes.
+// Blooms once; after that it cycles tip → split through each sample tip once and rests open on the last split,
+// so the page goes still instead of moving for as long as the tab is open.
 const NEXT: Record<Phase, Phase> = { closed: "bloom", bloom: "tip", tip: "split", split: "tip" };
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 const CLOSED = { rotate: 0, y: "60%", scale: 0.4, opacity: 0 };
@@ -67,12 +68,15 @@ export default function HeroFlower({ joining = false, handingOff = false, return
     const step = () => {
       // Hidden tab: hold the current frame instead of queueing tips nobody sees.
       if (document.hidden) { t = setTimeout(step, DURATION[live]); return; }
-      if (live === "split") setTip((n) => (n + 1) % TIPS.length);
+      if (live === "split") {
+        if (tip === TIPS.length - 1) return; // shown every sample tip: rest here
+        setTip(tip + 1);
+      }
       setLive(NEXT[live]);
     };
     t = setTimeout(step, DURATION[live]);
     return () => clearTimeout(t);
-  }, [live, reduce, joining]);
+  }, [live, tip, reduce, joining]);
 
   // Each time a tip lands, the Monad mark answers with a glow — it is what settles the payment.
   useEffect(() => {
