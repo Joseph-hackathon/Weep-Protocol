@@ -349,14 +349,16 @@ export default function SendFlow() {
     setMessage(null);
     try {
       let q = fund.quote;
-      if (!q || Date.now() - q.receivedAt > QUOTE_TTL_MS) {
+      const requote = async () => {
         setPhase("quoting");
-        q = await getQuote(address, fundFrom.address, fund.short.toString());
-        setFund((f) => (f ? { ...f, quote: q, error: null } : f));
-      }
-      const lack = await fundLack(q, fundFrom);
-      if (lack) { setFund((f) => (f ? { ...f, quote: q, lack } : f)); throw new Error(`${lack} Nothing was swapped.`); }
-      if (q.routing !== "CLASSIC") throw new Error("Uniswap offered a route Weep doesn't use on this network. Refresh the quote.");
+        const fresh = await getQuote(address, fundFrom.address, fund.short.toString());
+        setNow(Date.now());
+        setFund((f) => (f ? { ...f, quote: fresh, error: null } : f));
+        return fresh;
+      };
+      if (!q || Date.now() - q.receivedAt > QUOTE_TTL_MS) q = await requote();
+      // Approval first (Permit2, once per token), then a fresh quote: the swap must be built from a quote taken
+      // after the approval landed, or Uniswap no longer recognises it
       if (fundFrom.address !== NATIVE) {
         const max = q.quote.input?.maximumAmount ?? q.quote.input?.amount ?? "0";
         const { approval } = await checkApproval(address, fundFrom.address, max);
@@ -365,8 +367,12 @@ export default function SendFlow() {
           setPhase("approve");
           const h = await wallet.send({ to: approval.to, data: approval.data });
           if (!(await waitForReceipt(h))) throw new Error("The Permit2 approval didn't go through. Nothing was swapped.");
+          q = await requote();
         }
       }
+      const lack = await fundLack(q, fundFrom);
+      if (lack) { setFund((f) => (f ? { ...f, quote: q, lack } : f)); throw new Error(`${lack} Nothing was swapped.`); }
+      if (q.routing !== "CLASSIC") throw new Error("Uniswap offered a route Weep doesn't use on this network. Refresh the quote.");
       let signature: string | undefined;
       if (q.permitData) {
         setPhase("permit");
