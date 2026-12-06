@@ -152,6 +152,7 @@ ENSIP-25, 26, 28 and 31 are **Draft** proposals; Weep follows their published te
 |---|---|
 | WeepPay: one payment to many people, 0.3% fee on top | [`0xFf1AeA63B6d86F123814CBA016b232d8C4439879`](https://sepolia.etherscan.io/address/0xFf1AeA63B6d86F123814CBA016b232d8C4439879) |
 | WeepPools: a tip pool for every business, 0.5% fee on tips | [`0x04f210443a44F485DA4862fe20b34A2EBF5D3Ac6`](https://sepolia.etherscan.io/address/0x04f210443a44F485DA4862fe20b34A2EBF5D3Ac6) |
+| Settlement agent: [`weepprotocol.eth`](https://sepolia.app.ens.domains/weepprotocol.eth), ERC-8004 agent #11976, records live at [/agent](https://weep-protocol.vercel.app/agent) | [registration](https://sepolia.etherscan.io/tx/0x283176e01a39da16a1e353eeb8365d42d4194febd175a78520320a534fa44d49) · [records](https://sepolia.etherscan.io/tx/0x65021a3ec78dc3c7ef244ce54335dc6631ee3a14e99bcb001cea928452897e7f) |
 
 **External contracts on Sepolia (11155111)**
 
