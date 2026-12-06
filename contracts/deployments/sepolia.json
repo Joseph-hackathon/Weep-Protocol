@@ -18,5 +18,17 @@
     "address": "0x04f210443a44F485DA4862fe20b34A2EBF5D3Ac6",
     "feeBps": 50,
     "tx": "0xe940146d2d753eac201d59cda819ec35b2c71c0e266861cb7490a551358505de"
+  },
+  "agent": {
+    "ens": "weepprotocol.eth",
+    "resolver": "0xea2172239A4c35521d87A1171cA2f31948fC0077",
+    "account": "0xf857184004D6f7c78D89577595baCd6113a4f6E1",
+    "erc8004": {
+      "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+      "agentId": 11976,
+      "tx": "0x283176e01a39da16a1e353eeb8365d42d4194febd175a78520320a534fa44d49"
+    },
+    "recordsTx": "0x65021a3ec78dc3c7ef244ce54335dc6631ee3a14e99bcb001cea928452897e7f",
+    "consentValidUntil": "2027-06-04"
   }
 }
